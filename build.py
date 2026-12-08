@@ -13,6 +13,16 @@ new = """function api(fn) {
 """
 html = html.replace(old, new, 1)
 
+
+# 1b) Enlaces para las extensiones (el script principal es una función privada)
+html = html.replace('function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderAnalisis(); }',
+  'function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderAnalisis(); if (window.ppAfterRender) { try { window.ppAfterRender(); } catch (e) { console.error(e); } } }', 1)
+assert 'ppAfterRender' in html
+html = html.replace('function leerArchivo(file) {', 'function leerArchivo(file) { return window.ppLeer ? window.ppLeer(file, leerArchivo0) : leerArchivo0(file); }\nfunction leerArchivo0(file) {', 1)
+i = html.rindex('boot();\n})();')
+html = html[:i] + 'boot();\nwindow.PPApp = { S: S, h: h, $: $, api: api, setTab: setTab, loadData: loadData, renderAll: renderAll, selDash: selDash, savePrefs: savePrefs, loadXlsx: loadXlsx };\n})();' + html[i + len('boot();\n})();'):]
+assert 'window.PPApp' in html
+
 # 2) Estilos y pantalla de acceso
 css = """<style>
 #ppLogin{position:fixed;inset:0;z-index:1000;background:#0F2A5A;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -47,18 +57,22 @@ html = html.replace('</head>', tema + css + '</head>', 1)
 html = html.replace('<body>\n', '<body>\n' + login, 1)
 html = html.replace('<header class="appbar">', '<header class="appbar">\n  <div class="side-brand"><div class="lg">SG</div><div class="sb-t"><b>Precios</b><span>SGF Global</span></div></div>\n  <button class="sb-toggle" id="sbToggle" type="button" aria-label="Minimizar menú" aria-expanded="true" title="Minimizar menú"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>', 1)
 html = html.replace('<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>',
-  '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnImportar" type="button" title="Importar el respaldo en Excel del Google Sheet">Importar respaldo</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
+  '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnImportar" type="button" title="Importar el respaldo en Excel del Google Sheet">Importar</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
 
 # 3) Scripts: config, store, shim, servidor (envuelto para no chocar con el cliente) y arranque
 def read(p): return open(root + '/' + p, encoding='utf-8').read()
-server = read('js/server.js')
+server = read('js/server.js') + read('js/server_extra.js')
 names = sorted(set(re.findall(r'^function ([A-Za-z0-9]+)\(', server, re.M)))   # públicas: sin "_" final
 exp = ', '.join('%s: %s' % (n, n) for n in names)
 server_wrapped = '(function () {\n' + server + '\nwindow.PPServer = { ' + exp + ' };\n})();\n'
 boot = read('js/boot.js')
+extras = read('js/extras.js')
 scripts = '\n'.join('<script>\n%s\n</script>' % s for s in [read('js/config.js'), read('js/store.js'), read('js/gas-shim.js'), server_wrapped, boot])
 # los scripts van antes del script principal del cliente
 idx = html.index('<script>\n', html.index('</header>'))
 html = html[:idx] + scripts + '\n' + html[idx:]
+# extras del cliente: después del script principal
+end = html.rindex('</script>') + len('</script>')
+html = html[:end] + '\n<script>\n' + extras + '\n</script>' + html[end:]
 open(root + '/index.html', 'w', encoding='utf-8').write(html)
 print('index.html', len(html), 'bytes; funciones públicas:', len(names))

@@ -11,7 +11,7 @@
   /* Importar respaldo: Excel con una pestaña por hoja (PRECIOS_2026-11, PROMO, CARGAS, ...) */
   function importar(file) {
     load('Leyendo ' + file.name + '…');
-    return window.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
+    return window.PPApp.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
       var wb = window.XLSX.read(buf, { type: 'array' }), mapa = {}, n = 0;
       wb.SheetNames.forEach(function (nm) {
         if (nm === '_STAGING') return;
@@ -48,21 +48,17 @@
     });
   }
   /* Si se sube un respaldo del Sheet (pestañas PRECIOS_AAAA-MM, PROMO, ...) por "Cargar archivo", se importa en lugar de leerlo como Excel de Involves. */
-  function interceptar() {
-    var orig = window.leerArchivo; if (typeof orig !== 'function') return;
-    window.leerArchivo = function (file) {
-      return window.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
-        var nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
-        if (nombres.some(function (n) { return /^PRECIOS_\d{4}-\d{2}$/.test(n); })) {
-          importar(file);
-          throw new Error('Es un respaldo del Google Sheet: se está importando con «Importar respaldo» (confirma el aviso).');
-        }
-        return orig(file);
-      });
-    };
-  }
+  window.ppLeer = function (file, orig) {
+    return window.PPApp.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
+      var nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+      if (nombres.some(function (n) { return /^PRECIOS_\d{4}-\d{2}$/.test(n); })) {
+        importar(file);
+        throw new Error('Es un respaldo del Google Sheet: se está importando con «Importar respaldo» (confirma el aviso).');
+      }
+      return orig(file);
+    });
+  };
   document.addEventListener('DOMContentLoaded', function () {
-    interceptar();
     var de = document.documentElement, bt = $('sbToggle');
     try { if (localStorage.getItem('pp.sbmin') === '1') de.classList.add('sb-min'); } catch (e) { }
     function estado() { var m = de.classList.contains('sb-min'); if (bt) { bt.setAttribute('aria-expanded', m ? 'false' : 'true'); var t = m ? 'Expandir menú' : 'Minimizar menú'; bt.title = t; bt.setAttribute('aria-label', t); } }
