@@ -110,7 +110,20 @@ html[data-modo=dark] .tbl th{background:var(--line-2)}
 @media (max-width:860px){#ppLogin{grid-template-columns:1fr}#ppLogin .lado{display:none}}
 
 /* Móvil / tablet: vuelve a pestañas arriba */
-@media (max-width:1000px){
+/* Menú minimizable */
+:root{--sbw:240px}
+html.sb-min{--sbw:76px}
+body,.appbar::before,.side-brand,.tabs{transition:padding .2s ease,width .2s ease}
+.sb-toggle{position:fixed;z-index:32;left:calc(var(--sbw) - 17px);top:26px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px -4px rgba(16,36,80,.35);transition:left .2s ease,transform .2s ease}
+.sb-toggle:hover{color:var(--navy);background:var(--line-2)}
+html.sb-min .sb-toggle{transform:rotate(180deg)}
+html.sb-min .side-brand{padding-left:19px;padding-right:19px}
+html.sb-min .sb-t{display:none}
+html.sb-min .tab{font-size:0;gap:0;justify-content:center;padding:0}
+html.sb-min .tab::before{width:21px;height:21px}
+html.sb-min .tabs{padding:6px 10px}
+html.sb-min .tab[aria-selected="true"]::after{left:-10px}
+@media (max-width:1000px){.sb-toggle{display:none}
   body{padding:0 14px 24px}
   .appbar{margin:0 -14px;padding:10px 14px}
   .appbar::before,.side-brand{display:none}

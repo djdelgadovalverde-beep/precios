@@ -63,6 +63,12 @@
   }
   document.addEventListener('DOMContentLoaded', function () {
     interceptar();
+    var de = document.documentElement, bt = $('sbToggle');
+    try { if (localStorage.getItem('pp.sbmin') === '1') de.classList.add('sb-min'); } catch (e) { }
+    function estado() { var m = de.classList.contains('sb-min'); if (bt) { bt.setAttribute('aria-expanded', m ? 'false' : 'true'); var t = m ? 'Expandir menú' : 'Minimizar menú'; bt.title = t; bt.setAttribute('aria-label', t); } }
+    estado();
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.title = t.textContent.trim(); });
+    if (bt) bt.addEventListener('click', function () { de.classList.toggle('sb-min'); try { localStorage.setItem('pp.sbmin', de.classList.contains('sb-min') ? '1' : '0'); } catch (e) { } estado(); });
     window.PPStore.restore().then(function (u) { if (u) entrar(u); else pedir(); }, pedir);
   });
 })();

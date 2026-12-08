@@ -45,7 +45,7 @@ login = """<div id="ppLogin" hidden>
 tema = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n<style>' + open(root + '/css/tema.css', encoding='utf-8').read() + '</style>\n'
 html = html.replace('</head>', tema + css + '</head>', 1)
 html = html.replace('<body>\n', '<body>\n' + login, 1)
-html = html.replace('<header class="appbar">', '<header class="appbar">\n  <div class="side-brand"><div class="lg">SG</div><div><b>Precios</b><span>SGF Global</span></div></div>', 1)
+html = html.replace('<header class="appbar">', '<header class="appbar">\n  <div class="side-brand"><div class="lg">SG</div><div class="sb-t"><b>Precios</b><span>SGF Global</span></div></div>\n  <button class="sb-toggle" id="sbToggle" type="button" aria-label="Minimizar menú" aria-expanded="true" title="Minimizar menú"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>', 1)
 html = html.replace('<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>',
   '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnImportar" type="button" title="Importar el respaldo en Excel del Google Sheet">Importar respaldo</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
 
