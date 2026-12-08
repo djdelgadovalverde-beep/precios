@@ -3583,14 +3583,13 @@ function faltantesDe(sub, ambito) {
 }
 function openAsesores(sub, ambito) {
   closeManual(true);
-  var falt = faltantesDe(sub, ambito), marc = {};
-  falt.forEach(function (x) { marc[x.k] = 1; });
+  var falt = faltantesDe(sub, ambito), marc = {};  /* desmarcados por defecto: el usuario elige cuáles consultar */
   var cuenta = h('span', { class: 'small muted' });
   var lista = h('div', { class: 'falt-l' });
   function sel() { return falt.filter(function (x) { return marc[x.k]; }).map(function (x) { return x.s; }); }
   function pintaCuenta() { cuenta.textContent = sel().length + ' de ' + falt.length + ' seleccionados para el mensaje'; }
   falt.forEach(function (x) {
-    var cb = h('input', { type: 'checkbox', checked: true });
+    var cb = h('input', { type: 'checkbox' });
     cb.addEventListener('change', function () { if (cb.checked) marc[x.k] = 1; else delete marc[x.k]; pintaCuenta(); });
     lista.append(h('label', { class: 'falt-i' }, cb, h('span', null, x.s)));
   });
