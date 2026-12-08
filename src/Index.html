@@ -869,7 +869,7 @@ var Parse = (function () {
     var hh = h.map(function (x) { return strip(x).toLowerCase().trim(); });
     function tiene(n) { return hh.indexOf(n) >= 0; }
     if (tiene('ecm') && tiene('nombre') && tiene('telefono')) return 'ECM';
-    if (tiene('empleado') && tiene('tipo de check-in') && tiene('hora de entrada')) return 'CHECKIN';
+    if (tiene('empleado') && tiene('tipo de check-in') && (tiene('hora de entrada') || tiene('primer check-in manual') || tiene('check-in automatico'))) return 'CHECKIN';
     if (tiene('fecha') && (tiene('producto') || tiene('ahora') || tiene('sku')) && (tiene('precio promocional') || tiene('promocional') || tiene('precio promo'))) return 'PROMO';
     return null;
   }
@@ -894,26 +894,34 @@ var Parse = (function () {
   function parseCheckin(aoa) {
     var h = aoa[0].map(function (x) { return x == null ? '' : String(x); });
     var c = {};
-    ['Empleado', 'Cadena', 'Red', 'Punto de venta', 'Perfil del PDV', 'Ciudad', 'Fecha del itinerario', 'Tipo de check-in', 'Hora de entrada', 'Hora de salida', 'Check-out registrado el']
+    ['Empleado', 'Cadena', 'Red', 'Punto de venta', 'Perfil del PDV', 'Ciudad', 'Fecha del itinerario', 'Fecha de la visita', 'Tipo de check-in', 'Hora de entrada', 'Hora de salida', 'Check-out registrado el',
+      'Primer check-in manual', 'Check-in automático', 'Último check-out manual', 'Check-out automático']
       .forEach(function (n) { c[n] = findCol(h, n); });
-    if (c['Empleado'] < 0 || c['Hora de entrada'] < 0 || c['Tipo de check-in'] < 0) throw new Error('El informe debe tener Empleado, Tipo de check-in y Hora de entrada.');
+    var colEnt = ['Hora de entrada', 'Primer check-in manual', 'Check-in automático'].filter(function (n) { return c[n] >= 0; });
+    var colSal = ['Hora de salida', 'Último check-out manual', 'Check-out automático', 'Check-out registrado el'].filter(function (n) { return c[n] >= 0; });
+    if (c['Empleado'] < 0 || !colEnt.length || c['Tipo de check-in'] < 0) throw new Error('El informe debe tener Empleado, Tipo de check-in y la hora de entrada (Hora de entrada o Primer check-in manual).');
     function g(row, n) { var i = c[n]; return i < 0 ? null : row[i]; }
-    function ts(v) { // -> minutos desde el epoch de Excel (comparable) o 0
+    function primero(row, lista) { for (var q = 0; q < lista.length; q++) { var v = g(row, lista[q]); if (v != null && v !== '') return v; } return null; }
+    function ts(v, fechaV) { // -> minutos desde el epoch (comparable) o 0
       if (v == null || v === '') return 0;
       if (typeof v === 'number') return Math.round(v * 1440);
-      var d = new Date(String(v).replace(' ', 'T')); return isNaN(d) ? 0 : Math.round(d.getTime() / 60000);
+      if (v instanceof Date) return Math.round(v.getTime() / 60000);
+      var s = String(v).trim(), m;
+      if ((m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?/))) return Math.round(Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) / 60000);
+      if ((m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?/))) return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) / 60000);
+      if ((m = s.match(/^(\d{1,2}):(\d{2})/))) { var y = toYmd(fechaV); return y ? Math.round(Date.UTC(Math.floor(y / 10000), Math.floor(y / 100) % 100 - 1, y % 100, +m[1], +m[2]) / 60000) : (+m[1]) * 60 + (+m[2]); }
+      var d = new Date(s.replace(' ', 'T')); return isNaN(d) ? 0 : Math.round(d.getTime() / 60000);
     }
     var grupos = {}, total = 0;
     for (var r = 1; r < aoa.length; r++) {
       var row = aoa[r]; if (!row) continue;
-      var ent = g(row, 'Hora de entrada'); if (ent == null || ent === '') continue;
+      var ent = primero(row, colEnt); if (ent == null || ent === '') continue; var fv = g(row, 'Fecha del itinerario') != null ? g(row, 'Fecha del itinerario') : g(row, 'Fecha de la visita');
       total++;
       var emp = normEcm(g(row, 'Empleado')); if (!emp) continue;
-      var key = emp + '|' + g(row, 'Perfil del PDV') + '|' + ts(ent);
+      var key = emp + '|' + g(row, 'Punto de venta') + '|' + g(row, 'Perfil del PDV') + '|' + ts(ent, fv);
       var gr = grupos[key];
-      if (!gr) gr = grupos[key] = { emp: emp, cad: String(g(row, 'Cadena') || g(row, 'Red') || ''), pdv: String(g(row, 'Punto de venta') || '').replace(/^"|"$/g, ''), ciudad: String(g(row, 'Ciudad') || ''), ent: ts(ent), hora: toHora(ent), ymd: toYmd(g(row, 'Fecha del itinerario')), cerrado: false };
-      var sal = g(row, 'Hora de salida'), co = g(row, 'Check-out registrado el');
-      if ((sal != null && sal !== '') || (co != null && co !== '')) gr.cerrado = true;
+      if (!gr) gr = grupos[key] = { emp: emp, cad: String(g(row, 'Cadena') || g(row, 'Red') || ''), pdv: String(g(row, 'Punto de venta') || '').replace(/^"|"$/g, ''), ciudad: String(g(row, 'Ciudad') || ''), ent: ts(ent, fv), hora: toHora(ent), ymd: toYmd(fv), cerrado: false };
+      if (primero(row, colSal) != null) gr.cerrado = true;
     }
     var ultimo = {};
     Object.keys(grupos).forEach(function (k) { var x = grupos[k]; if (!ultimo[x.emp] || x.ent > ultimo[x.emp].ent) ultimo[x.emp] = x; });
