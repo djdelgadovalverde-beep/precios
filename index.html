@@ -2881,7 +2881,7 @@ window.PPServer = { finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, 
     return window.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
       var wb = window.XLSX.read(buf, { type: 'array' }), mapa = {}, n = 0;
       wb.SheetNames.forEach(function (nm) {
-        if (nm === '_STAGING' || nm.charAt(0) === '_' && nm !== '_STAGING') { if (nm === '_STAGING') return; }
+        if (nm === '_STAGING') return;
         var rows = window.XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '', blankrows: false });
         rows = rows.map(function (r) { var o = r.map(function (v) { return v == null ? '' : v; }); return o; });
         if (!rows.length) return;
@@ -2914,7 +2914,22 @@ window.PPServer = { finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, 
       });
     });
   }
+  /* Si se sube un respaldo del Sheet (pestañas PRECIOS_AAAA-MM, PROMO, ...) por "Cargar archivo", se importa en lugar de leerlo como Excel de Involves. */
+  function interceptar() {
+    var orig = window.leerArchivo; if (typeof orig !== 'function') return;
+    window.leerArchivo = function (file) {
+      return window.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
+        var nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+        if (nombres.some(function (n) { return /^PRECIOS_\d{4}-\d{2}$/.test(n); })) {
+          importar(file);
+          throw new Error('Es un respaldo del Google Sheet: se está importando con «Importar respaldo» (confirma el aviso).');
+        }
+        return orig(file);
+      });
+    };
+  }
   document.addEventListener('DOMContentLoaded', function () {
+    interceptar();
     window.PPStore.restore().then(function (u) { if (u) entrar(u); else pedir(); }, pedir);
   });
 })();
