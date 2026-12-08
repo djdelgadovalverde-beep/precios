@@ -679,7 +679,7 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
         </div>
       </div>
       <div class="card-b"><div class="scroll" style="max-height:460px"><table class="tbl" id="ecmTbl"></table></div>
-      <p class="small muted" style="margin:8px 0 0">Se guarda en el Sheet (hoja ECM). Una celda vacía no borra lo ya guardado. También puedes subir la plantilla ECM desde «Cargas de datos».</p></div>
+      <p class="small muted" style="margin:8px 0 0">Se guarda en la base de datos (hoja ECM). Una celda vacía no borra lo ya guardado. También puedes subir la plantilla ECM desde «Cargas de datos».</p></div>
     </div>
   </section>
 
@@ -799,7 +799,7 @@ window.PP_CONFIG = {
       return fetch(C.SUPABASE_URL + '/rest/v1/' + path, { method: opt.method || 'GET', headers: h, body: opt.body }).then(function (r) {
         if (r.status === 401) { clearSession(); location.reload(); throw new Error('Sesión vencida'); }
         if (!r.ok) return r.text().then(function (x) { throw new Error('Supabase ' + r.status + ': ' + x.slice(0, 200)); });
-        return r.status === 204 ? null : r.json();
+        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
       });
     });
   }
@@ -4520,7 +4520,7 @@ function renderCmpTable() {
   if (comp.sinDatos && comp.sinDatos.length) notas.push('Sin precios en esta selección: ' + comp.sinDatos.join(', ') + '.');
   notas.push('Los precios replicados se eligen en Control de precios → «Replicar precios» (Rosado HIPER → MICO → MINI, Favorita MAXI → AKI → TITAN, Coral CORAL ↔ CORALITO). Los copiados no se cuentan dos veces en los totales.');
   notas.push('Los precios manuales se guardan en la hoja «PRECIOS_MANUALES» con la fecha del último día filtrado, solo rellenan celdas sin relevo y se ven en cualquier selección que incluya ese día.');
-  notas.push('Los segmentos salen de la hoja «COMPETENCIA» del Google Sheet (mismo nombre de grupo = se comparan entre sí); los formatos se arman solos.');
+  notas.push('Los segmentos salen de la hoja «COMPETENCIA» de la hoja de la base (mismo nombre de grupo = se comparan entre sí); los formatos se arman solos.');
   nt.append(h('p', { class: 'muted small', style: 'margin:0;padding:0 16px 16px' }, notas.join(' ')));
 }
 initCmpTools();
@@ -5651,7 +5651,7 @@ function renderCola() {
   var fin = !leyendo && !S.guardando && !listos;
   var btns = [];
   if (listos || leyendo || S.guardando) btns.push(h('button', { class: 'btn primary', type: 'button', disabled: (!listos || leyendo || S.guardando || !rangoOk()) ? true : null, onclick: guardarTodo, title: rangoOk() ? null : 'Revisa el rango de precios: el máximo debe ser mayor que el mínimo' },
-    S.guardando ? 'Guardando…' : 'Guardar ' + (listos > 1 ? listos + ' archivos' : 'en Google Sheets')));
+    S.guardando ? 'Guardando…' : 'Guardar ' + (listos > 1 ? listos + ' archivos' : 'en la base de datos')));
   if (fin && hechos) btns.push(h('button', { class: 'btn primary', type: 'button', onclick: function () { var soloAse = S.cola.every(function (x) { return x.p && (x.p.tipo === 'ECM' || x.p.tipo === 'CHECKIN'); }); S.cola = []; upInfo(); if (soloAse) setTab('ase'); else refrescar(true); } }, 'Ver resultados'));
   btns.push(h('button', { class: 'btn', type: 'button', disabled: S.guardando ? true : null, onclick: function () { S.cola = []; renderCola(); } }, fin && hechos ? 'Cerrar' : 'Descartar todo'));
   out.push(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, btns));
@@ -5716,7 +5716,7 @@ function refrescar(ir) {
   });
 }
 
-/* ---------- Asesores: ECM (en el Sheet) + check-in (solo en memoria) ---------- */
+/* ---------- Asesores: ECM (en la base) + check-in (solo en memoria) ---------- */
 S.ecm = {}; S.checkin = null;
 var CHK_KEY = 'precios.checkin';
 function cargarEcm() {
@@ -6005,7 +6005,7 @@ function renderCgKp() {
   b.replaceChildren(
     kpiCard('Precios cargados', i ? fmtN(i.filas) : '—', f.length ? fmtYmd(f[0]) + ' al ' + fmtYmd(f[f.length - 1]) : 'Sin datos'),
     kpiCard('Plan promocional', i ? fmtN(i.promoFilas) : '—', i && i.promoHasta ? 'Hasta ' + fmtYmd(i.promoHasta) : 'Sin plan', '#12A39A'),
-    kpiCard('Asesores (ECM)', fmtN(Object.keys(S.ecm).length), 'Guardados en el Sheet', '#d48a06'),
+    kpiCard('Asesores (ECM)', fmtN(Object.keys(S.ecm).length), 'Guardados en la base', '#d48a06'),
     kpiCard('Check-in', S.checkin ? fmtN(S.checkin.en.length) : '—', S.checkin ? 'en local · informe de las ' + S.checkin.hora : 'No cargado (solo en memoria)', '#13805b'));
 }
 var ECMED = { q: '', edit: {}, nuevos: [] };

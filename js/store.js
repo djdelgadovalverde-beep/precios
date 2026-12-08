@@ -53,7 +53,7 @@
       return fetch(C.SUPABASE_URL + '/rest/v1/' + path, { method: opt.method || 'GET', headers: h, body: opt.body }).then(function (r) {
         if (r.status === 401) { clearSession(); location.reload(); throw new Error('Sesión vencida'); }
         if (!r.ok) return r.text().then(function (x) { throw new Error('Supabase ' + r.status + ': ' + x.slice(0, 200)); });
-        return r.status === 204 ? null : r.json();
+        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
       });
     });
   }
