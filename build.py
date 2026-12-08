@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Genera index.html (página para GitHub Pages) a partir de src/Index.html (cliente original) y js/."""
+import re, sys
+root = __file__.rsplit('/', 1)[0]
+html = open(root + '/src/Index.html', encoding='utf-8').read()
+
+# 1) api(): en lugar de google.script.run usa el servidor en el navegador (tras iniciar sesión)
+old = re.search(r"function api\(fn\) \{.*?\n\}\n", html, re.S).group(0)
+new = """function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return window.ppReady.then(function () { return window.ppCall(fn, args); }).then(function (x) { if (fn.indexOf('get') !== 0) lcPurge(); return x; });
+}
+"""
+html = html.replace(old, new, 1)
+
+# 2) Estilos y pantalla de acceso
+css = """<style>
+#ppLogin{position:fixed;inset:0;z-index:1000;background:#0F2A5A;display:flex;align-items:center;justify-content:center;padding:16px}
+#ppLogin[hidden]{display:none}
+#ppLogin form{background:#fff;color:#0F1B2D;border-radius:14px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#ppLogin h2{margin:0 0 4px;font-size:20px;color:#0F2A5A}#ppLogin p{margin:0 0 18px;font-size:13px;color:#667589}
+#ppLogin label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+#ppLogin input[type=text],#ppLogin input[type=password]{width:100%;box-sizing:border-box;padding:11px 12px;font-size:16px;border:1px solid #DCE3EC;border-radius:8px}
+#ppLogin input:focus{outline:2px solid #1D6FDB;border-color:#1D6FDB}
+#ppLogin .rec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:14px;font-weight:400}
+#ppLogin button{width:100%;margin-top:14px;padding:12px;font-size:16px;font-weight:600;color:#fff;background:#12A39A;border:0;border-radius:8px;cursor:pointer;min-height:44px}
+#ppLogin button:disabled{opacity:.6;cursor:wait}
+#ppLogin .err{color:#B3261E;font-size:13px;min-height:18px;margin-top:10px}
+#ppLoad{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:999;background:#0F2A5A;color:#fff;padding:8px 14px;border-radius:20px;font:13px system-ui,sans-serif;display:none}
+</style>
+"""
+login = """<div id="ppLogin" hidden>
+  <form id="ppForm" autocomplete="on">
+    <h2>Precios y promociones</h2><p>Ingresa para ver el seguimiento de precios.</p>
+    <label for="ppUser">Usuario</label><input id="ppUser" name="username" type="text" autocomplete="username" autocapitalize="none" required>
+    <label for="ppPass">Contraseña</label><input id="ppPass" name="password" type="password" autocomplete="current-password" required>
+    <label class="rec"><input id="ppRec" type="checkbox" checked> Mantener sesión iniciada en este equipo</label>
+    <button id="ppGo" type="submit">Ingresar</button>
+    <div class="err" id="ppErr" role="alert"></div>
+  </form>
+</div>
+<div id="ppLoad" role="status"></div>
+"""
+html = html.replace('</head>', css + '</head>', 1)
+html = html.replace('<body>\n', '<body>\n' + login, 1)
+html = html.replace('<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>',
+  '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
+
+# 3) Scripts: config, store, shim, servidor (envuelto para no chocar con el cliente) y arranque
+def read(p): return open(root + '/' + p, encoding='utf-8').read()
+server = read('js/server.js')
+names = sorted(set(re.findall(r'^function ([A-Za-z0-9]+)\(', server, re.M)))   # públicas: sin "_" final
+exp = ', '.join('%s: %s' % (n, n) for n in names)
+server_wrapped = '(function () {\n' + server + '\nwindow.PPServer = { ' + exp + ' };\n})();\n'
+boot = read('js/boot.js')
+scripts = '\n'.join('<script>\n%s\n</script>' % s for s in [read('js/config.js'), read('js/store.js'), read('js/gas-shim.js'), server_wrapped, boot])
+# los scripts van antes del script principal del cliente
+idx = html.index('<script>\n', html.index('</header>'))
+html = html[:idx] + scripts + '\n' + html[idx:]
+open(root + '/index.html', 'w', encoding='utf-8').write(html)
+print('index.html', len(html), 'bytes; funciones públicas:', len(names))
