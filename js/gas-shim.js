@@ -114,6 +114,22 @@
   }
 
   var cola = Promise.resolve();
+  /* Importa hojas completas { nombre: filas[][] } (respaldo del Google Sheet); reemplaza las que existan. */
+  G.ppImport = function (mapa, onProgress) {
+    var tarea = cola.then(function () {
+      return G.PPStore.pull(true, onProgress).then(function (changed) {
+        if (!built || changed) build();
+        Object.keys(mapa).forEach(function (n) {
+          var rows = mapa[n], old = sheets[n], s = new Sheet(n, rows, old ? old.nchunks : (tombs[n] || 0));
+          s.isNew = true; for (var c = 0; c * CH < Math.max(rows.length, 1); c++) s.dirty[c] = 1;
+          sheets[n] = s; delete tombs[n];
+        });
+        return flush().then(function () { return Object.keys(mapa).length; }, function (e) { built = false; G.PPStore.reset(); throw e; });
+      });
+    });
+    cola = tarea.catch(function () { });
+    return tarea;
+  };
   /* Ejecuta una función del servidor original; devuelve una promesa con su resultado. */
   G.ppCall = function (fn, args, onProgress) {
     var tarea = cola.then(function () {

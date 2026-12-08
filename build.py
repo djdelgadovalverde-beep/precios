@@ -44,7 +44,7 @@ login = """<div id="ppLogin" hidden>
 html = html.replace('</head>', css + '</head>', 1)
 html = html.replace('<body>\n', '<body>\n' + login, 1)
 html = html.replace('<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>',
-  '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
+  '<button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>\n    <button class="btn on-dark" id="btnImportar" type="button" title="Importar el respaldo en Excel del Google Sheet">Importar respaldo</button>\n    <button class="btn on-dark" id="btnSalir" type="button" aria-label="Cerrar sesión">Salir</button>', 1)
 
 # 3) Scripts: config, store, shim, servidor (envuelto para no chocar con el cliente) y arranque
 def read(p): return open(root + '/' + p, encoding='utf-8').read()
