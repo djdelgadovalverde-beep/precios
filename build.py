@@ -20,7 +20,20 @@ html = html.replace('function renderAll() { renderCtx(); ctlInsight(); renderMar
 assert 'ppAfterRender' in html
 html = html.replace('function leerArchivo(file) {', 'function leerArchivo(file) { return window.ppLeer ? window.ppLeer(file, leerArchivo0) : leerArchivo0(file); }\nfunction leerArchivo0(file) {', 1)
 i = html.rindex('boot();\n})();')
-html = html[:i] + 'boot();\nwindow.PPApp = { S: S, h: h, $: $, api: api, setTab: setTab, loadData: loadData, renderAll: renderAll, selDash: selDash, savePrefs: savePrefs, loadXlsx: loadXlsx };\n})();' + html[i + len('boot();\n})();'):]
+
+PPAPP_EXTRA = r'''
+  /* Para el bot: por subcadena, los SKU sin precio en la selección actual y los asesores con check-in abierto en ella */
+  pendientesSinPrecio: function () {
+    var out = []; if (!S.data || S.data.vacio) return out; var mat = S.data.matriz || [];
+    SUBS_ASE.forEach(function (sub) {
+      var falt = faltantesDe(sub, 'control');
+      var ases = asesoresDe(sub).map(function (x) { var e = S.ecm[x.emp] || {}, nm = String(e.nombre || '').split(' ').slice(-1)[0].toLowerCase().replace(/^./, function (m) { return m.toUpperCase(); }); return { emp: x.emp, nombre: nm, tel: telDigitos(e.tel), pdv: x.pdv || '' }; }).filter(function (a) { return a.tel; });
+      out.push({ sub: sub, falt: falt.map(function (f) { return f.s; }), ningun: mat.length > 0 && mat.every(function (r) { return !r.c[sub]; }), ases: ases });
+    });
+    return out;
+  }'''
+
+html = html[:i] + 'boot();\nwindow.PPApp = { S: S, h: h, $: $, api: api, setTab: setTab, loadData: loadData, renderAll: renderAll, selDash: selDash, savePrefs: savePrefs, loadXlsx: loadXlsx,' + PPAPP_EXTRA + ' };\n})();' + html[i + len('boot();\n})();'):]
 assert 'window.PPApp' in html
 
 # 2) Estilos y pantalla de acceso
