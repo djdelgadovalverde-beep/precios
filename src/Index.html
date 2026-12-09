@@ -502,7 +502,6 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
     <h1>Precios y promociones</h1>
     <span class="meta" id="dataMeta" aria-live="polite"></span>
     <button class="btn on-dark" id="btnModo" type="button" aria-label="Cambiar entre tema claro y oscuro">🌓 Tema</button>
-    <button class="btn on-dark" id="btnAjustes" type="button" aria-label="Ajustes de apariencia">⚙ Ajustes</button>
     <button class="btn on-dark" id="btnCargar" type="button">Cargar archivo</button>
   </div>
   <div class="tabs" role="tablist" aria-label="Secciones">
@@ -3961,7 +3960,6 @@ function openAjustes() {
   document.body.append(el); MN.el = el;
 }
 aplicarTema();
-$('#btnAjustes').addEventListener('click', openAjustes);
 (function () { var c = $('#cmpSoloDif'); c.checked = S.soloDif; c.addEventListener('change', function () { S.soloDif = c.checked; savePrefs(); if (S.data && S.data.comp) renderCmpTable(); }); })();
 
 /* ---------- Condicionales: colores, íconos, símbolos y reglas propias. Dos grupos separados: Web (pantallas) y Excel (imágenes tipo Excel y archivo .xlsx) ---------- */
@@ -4204,6 +4202,43 @@ function condReglaUI(w, r, i) {
   pintaMu();
   return caja;
 }
+/* Apariencia general (antes en «Ajustes»): temas, colores base, tamaño de letra, tolerancias y marcas de control */
+function condGeneral() {
+  var cuerpo = h('div', { class: 'aj-g' });
+  function pintar() {
+    cuerpo.replaceChildren();
+    TEMA_CAMPOS.filter(function (c) { return ['ink', 'bg', 'surface', 'navy', 'teal'].indexOf(c[0]) >= 0; }).forEach(function (c) {
+      var id = 'cg-' + c[0], inp = h('input', { type: 'color', id: id, value: S.tema[c[0]] });
+      inp.addEventListener('input', function () { S.tema[c[0]] = inp.value; aplicarTema(); guardarTema(); });
+      cuerpo.append(h('label', { for: id, class: 'aj-l' }, inp, h('span', null, c[1])));
+    });
+    var fs = h('select', { id: 'cg-fs' }, [[13, 'Pequeña'], [14, 'Normal'], [15, 'Grande'], [16, 'Muy grande']].map(function (o) { return h('option', { value: o[0], selected: Number(S.tema.fs) === o[0] ? true : null }, o[1]); }));
+    fs.addEventListener('change', function () { S.tema.fs = Number(fs.value); aplicarTema(); guardarTema(); });
+    cuerpo.append(h('label', { for: 'cg-fs', class: 'aj-l' }, fs, h('span', null, 'Tamaño de la letra')));
+    function num(id, k, txt, min, max) {
+      var i = h('input', { type: 'number', id: id, min: min, max: max, step: '0.5', value: S.tema[k], style: 'width:70px' });
+      i.addEventListener('input', function () { var v = parseFloat(String(i.value).replace(',', '.')); S.tema[k] = isFinite(v) && v >= 0 ? v : 0; guardarTema(); refrescarVista(); });
+      return h('label', { for: id, class: 'aj-l' }, i, h('span', null, txt));
+    }
+    function chk(id, k, txt) {
+      var i = h('input', { type: 'checkbox', id: id, checked: S.tema[k] ? true : null });
+      i.addEventListener('change', function () { S.tema[k] = i.checked; guardarTema(); refrescarVista(); });
+      return h('label', { for: id, class: 'aj-l' }, i, h('span', null, txt));
+    }
+    cuerpo.append(num('cg-tol', 'tol', 'Tolerancia de flechas en Competencia (%): no marca diferencias menores', 0, 50),
+      num('cg-fu', 'fuerte', 'Diferencia fuerte (%): flecha doble y rojo', 0, 100),
+      chk('cg-sem', 'sem', 'Semáforo en Competencia (verde, ámbar, rojo según la brecha)'),
+      chk('cg-mm', 'minmax', 'Control: marcar el precio más bajo y el más alto de cada SKU'),
+      chk('cg-mc', 'marca', 'Control: flecha de cambio frente al relevo anterior'));
+  }
+  pintar();
+  var pre = h('div', { class: 'aj-p' }, Object.keys(TEMA_PRE).map(function (n) {
+    return h('button', { class: 'btn', type: 'button', onclick: function () { S.tema = Object.assign({}, TEMA_PRE[n]); aplicarTema(); guardarTema(); refrescarVista(); renderCond(); } }, n);
+  }));
+  return h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 4px' }, 'Apariencia general'),
+    h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Temas, colores base de la página, tamaño de la letra y cuándo se marcan las diferencias. Los cambios se aplican al instante y se guardan en la base.'),
+    h('div', { class: 'small', style: 'font-weight:600;margin-bottom:6px' }, 'Temas'), pre, cuerpo);
+}
 function renderCond() {
   var box = $('#condBox'); if (!box) return; box.replaceChildren();
   var w = COND_UI.w, web = w === 'web';
@@ -4211,7 +4246,7 @@ function renderCond() {
     return h('button', { type: 'button', 'aria-pressed': String(w === o[0]), onclick: function () { COND_UI.w = o[0]; renderCond(); } }, o[1]);
   }));
   var info = h('p', { class: 'small muted', style: 'margin:8px 0 0;max-width:80ch' }, web
-    ? 'Web: lo que ves en las pantallas (Control de precios y Competencia). Los cambios se aplican al instante.'
+    ? 'Web: lo que ves en las pantallas (Control de precios y Competencia), con la apariencia general de la página. Los cambios se aplican al instante.'
     : 'Excel: lo que sale en las imágenes estilo Excel (pestaña Resumen WhatsApp, las que copias y las que envía el bot) y en el archivo .xlsx que descargas. El .xlsx usa los colores y flechas base; los condicionales nuevos se ven en las imágenes.');
   var t = h('table', { class: 'cd-t' }, h('thead', null, h('tr', null, ['Activo', 'Elemento', 'Muestra', 'Fondo', 'Letra', 'Símbolo', ''].map(function (x) { return h('th', null, x); }))));
   var tb = h('tbody'); COND_EL[w].forEach(function (sp) { tb.append(condFilaBase(w, sp)); }); t.append(tb);
@@ -4229,6 +4264,7 @@ function renderCond() {
   box.append(
     h('div', { class: 'card', style: 'padding:var(--s4)' }, seg, info),
     h('div', { class: 'card', style: 'padding:var(--s4);overflow:auto' }, h('h3', { style: 'margin:0 0 4px' }, 'Colores, íconos y símbolos actuales'), h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'Cambia el fondo, la letra o el símbolo de cada elemento. Quita la marca de «Activo» para dejar de usar un elemento sin perder su configuración. «×» deja el color original; «Original» restablece la fila.'), t),
+    web ? condGeneral() : null,
     h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 4px' }, 'Condicionales nuevos'),
       h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Cada regla se evalúa sobre el precio de cada celda. Desmarca «Activo» para apagarla sin borrarla o usa «Eliminar» si ya no la necesitas. Si varias se cumplen, las de más abajo mandan sobre las de arriba. Se guardan en la base y las ve también el bot.'), reg,
       h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' }, add, rest)));

@@ -52,8 +52,7 @@
     return window.PPApp.loadXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
       var nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
       if (nombres.some(function (n) { return /^PRECIOS_\d{4}-\d{2}$/.test(n); })) {
-        importar(file);
-        throw new Error('Es un respaldo del Google Sheet: se está importando con «Importar respaldo» (confirma el aviso).');
+        throw new Error('Este archivo es un respaldo del Google Sheet. La importación ya se hizo y está desactivada; no se cargó nada.');
       }
       return orig(file);
     });
