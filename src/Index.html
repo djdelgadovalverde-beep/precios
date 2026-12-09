@@ -404,6 +404,14 @@ td[data-ndk]{user-select:none}
 .rango input.bad{border-color:#A4261B;background:#FDECEA}
 .rango p{flex-basis:100%;margin:0}
 td.x-min{box-shadow:inset 0 -3px 0 var(--ok)}
+.cd-sim{margin:0 3px;font-weight:700}
+.cd-t{width:100%;border-collapse:collapse;font-size:13px}.cd-t th{text-align:left;padding:8px 10px;background:var(--surface);border-bottom:2px solid var(--line);color:var(--ink-2);font-size:12px;position:sticky;top:0}.cd-t td{padding:6px 10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.cd-m{display:inline-block;min-width:78px;text-align:center;padding:3px 10px;border:1px solid var(--line);border-radius:6px;font-weight:600}
+.cd-c{display:inline-flex;align-items:center;gap:4px}.cd-c input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:5px;background:none;cursor:pointer}.cd-c.vac input[type=color]{opacity:.35}
+.cd-c button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;padding:0 3px}
+.cd-r{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:10px;background:var(--surface)}.cd-r.off{opacity:.55}
+.cd-f{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.cd-f label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.cd-f select,.cd-f input[type=number],.cd-f input[type=text]{min-height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.cd-si{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}
 td.x-max{box-shadow:inset 0 3px 0 var(--red)}
 .dlt{font-size:9px;margin-left:3px;vertical-align:middle}
 .dlt.up{color:var(--red)}.dlt.dn{color:var(--ok)}
@@ -507,6 +515,7 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
     <button class="tab" role="tab" id="tab-ase" aria-controls="p-ase" aria-selected="false" data-tab="ase">Asesores</button>
     <button class="tab" role="tab" id="tab-locales" aria-controls="p-locales" aria-selected="false" data-tab="locales">Locales</button>
     <button class="tab" role="tab" id="tab-cargas" aria-controls="p-cargas" aria-selected="false" data-tab="cargas">Cargas de datos</button>
+    <button class="tab" role="tab" id="tab-cond" aria-controls="p-cond" aria-selected="false" data-tab="cond">Condicionales</button>
   </div>
 </header>
 
@@ -683,6 +692,11 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
         <p class="small muted" style="margin:8px 0 0">Al cambiar la subcadena de un local, la cadena se actualiza sola y todos sus precios (de todos los meses) se recalculan. «Excluir» saca el local de todos los cálculos, pero queda guardado: míralo con el estado «Excluidos» y devuélvelo con «Automática» si fue un error. Todo se guarda en la hoja «LOCALES» y se mantiene al volver a subir el Excel. Con los filtros puedes aplicar un cambio a varios locales a la vez.</p></div>
     </div>
   </section>
+  <!-- CONDICIONALES -->
+  <section class="panel" id="p-cond" role="tabpanel" aria-labelledby="tab-cond" hidden>
+    <div class="stack" id="condBox"></div>
+  </section>
+
   <section class="panel" id="p-cargas" role="tabpanel" aria-labelledby="tab-cargas" hidden>
     <div class="cg-kp" id="cgKp"></div>
     <div class="stack">
@@ -1096,7 +1110,7 @@ function buildXlsx(sheets) {
     { name: '_rels/.rels', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
     { name: 'xl/workbook.xml', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' + wbSheets + '</sheets></workbook>') },
     { name: 'xl/_rels/workbook.xml.rels', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + '</Relationships>') },
-    { name: 'xl/styles.xml', data: enc.encode(STYLES_XML) }
+    { name: 'xl/styles.xml', data: enc.encode(stylesCond(STYLES_XML)) }
   ];
   return zip(head.concat(files));
 }
@@ -1296,7 +1310,7 @@ function guardarLocal() { try { localStorage.setItem(PREF_KEY, JSON.stringify(pr
 function savePrefs() { guardarLocal(); pushVista(); }
 /* ---------- Vista compartida en la base: lo que configuras aquí lo ve también el bot y cualquier otro navegador ---------- */
 var vistaT = null;
-function vistaObj() { return { v: 1, prefs: prefsObj(), tema: S.tema || null, rango: S.rango || null }; }
+function vistaObj() { return { v: 1, prefs: prefsObj(), tema: S.tema || null, rango: S.rango || null, cond: S.cond || null }; }
 function pushVista(ya) {
   if (!S.vistaOk && !ya) return;                      // hasta leer la vista de la base no se sobrescribe nada
   clearTimeout(vistaT);
@@ -1308,6 +1322,7 @@ function aplicarVista(p) {
   if (!p || typeof p !== 'object') return;
   if (p.prefs) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p.prefs)); } catch (e) { /* ignorar */ } loadPrefs(); }
   if (p.tema && typeof TEMA_DEF !== 'undefined') { Object.keys(TEMA_DEF).forEach(function (k) { if (p.tema[k] != null) S.tema[k] = p.tema[k]; }); try { localStorage.setItem(TEMA_KEY, JSON.stringify(S.tema)); } catch (e) { /* ignorar */ } if (typeof aplicarTema === 'function') aplicarTema(); }
+  if (p.cond && typeof condCargar === 'function') { condCargar(p.cond); try { localStorage.setItem(COND_KEY, JSON.stringify(S.cond)); } catch (e) { /* ignorar */ } aplicarCond(); }
   if (p.rango && p.rango.min >= 0 && p.rango.max > p.rango.min) {
     S.rango = { min: Number(p.rango.min), max: Number(p.rango.max) };
     try { localStorage.setItem(RANGO_KEY, JSON.stringify(S.rango)); } catch (e) { /* ignorar */ }
@@ -1335,8 +1350,8 @@ var AUD = { req: 0, data: null, key: '', modo: 'moda', sub: '', error: '', carga
 function setTab(t) {
   S.tab = t;
   document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); });
-  ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'locales', 'cargas'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
-  $('#filters').hidden = (t === 'cargas' || t === 'skus' || t === 'ase' || t === 'locales');
+  ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'locales', 'cargas', 'cond'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
+  $('#filters').hidden = (t === 'cargas' || t === 'cond' || t === 'skus' || t === 'ase' || t === 'locales');
   closePop();
   if (t === 'ase') renderAse();
   if (t === 'skus' && !SK.data && !SK.cargando) loadSkus();
@@ -1686,7 +1701,7 @@ function panelRev(row, lay, nCols) {
       var cls = 'rev-c' + (c && c.b ? ' b' + c.b : '') + (c && c.inh ? ' inh' : '');
       var plan = row.c[SUB_PLAN] ? row.c[SUB_PLAN].v : null;
       var btn = c ? h('button', { class: 'price num link', type: 'button', 'data-pop': '1', 'aria-haspopup': 'dialog', title: 'Clic: ver locales y fotos', onclick: function (e) { openDetalle(e.currentTarget, row, s.id, c); } }, money(c.v)) : h('span', { class: 'muted' }, '—');
-      var ar = c && c.a && plan != null ? h('span', { class: 'arr' }, c.a > 0 ? ' ↑' : ' ↓') : null;
+      var ar = c && c.a && plan != null ? h('span', { class: 'arr ' + (c.a > 0 ? 'pu' : 'pd') }, ' ' + (c.a > 0 ? SIM('planUp') : SIM('planDn'))) : null;
       fila.append(h('div', { class: cls }, h('div', { class: 'rev-l' }, s.label), h('div', { class: 'rev-p' }, btn, ar), c && c.r ? h('div', { class: 'rev-n' }, 'antes ' + money(c.pv)) : null));
     });
     gr.append(fila); box.append(gr);
@@ -1762,6 +1777,7 @@ function extremos(row) {
 }
 function cell(row, sub, first) {
   var td = cell0(row, sub, first), c = row.c[sub];
+  if (c && S.cond.web.reglas.length) { var pl = row.c[SUB_PLAN], rs = condAplicables('web', { v: c.v, plan: pl ? pl.v : null, pv: c.pv, ref: null, marca: row.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
   if (!c || sub === SUB_PLAN || sub === SUB_PROM || c.inh) return td;
   var ex = extremos(row);
   if (S.tema.minmax && ex.ok) { if (Math.abs(c.v - ex.min) < 0.004) { td.classList.add('x-min'); td.title = (td.title || '') + '\nPrecio más bajo del SKU'; } else if (Math.abs(c.v - ex.max) < 0.004) { td.classList.add('x-max'); td.title = (td.title || '') + '\nPrecio más alto del SKU'; } }
@@ -1774,7 +1790,7 @@ function cell0(row, sub, first) {
   if (!c || (S.rf.sinCopias && c.inh)) {
     if (sub === SUB_PLAN || sub === SUB_PROM) return h('td', { class: cls.join(' ') });
     if (esND(row.k, sub)) return ndTd(h('td', { class: (cls.join(' ') + ' na').trim(), title: 'No disponible. Clic: ver detalle · Clic derecho (o mantener y arrastrar): quitar N/D' },
-      h('button', { class: 'na-b', type: 'button', 'aria-label': 'No disponible: ' + row.s + ' en ' + sub, onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } }, 'N/D')), sub, row);
+      h('button', { class: 'na-b', type: 'button', 'aria-label': 'No disponible: ' + row.s + ' en ' + sub, onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } }, SIM('na'))), sub, row);
     return ndTd(h('td', { class: (cls.join(' ') + ' nd').trim(), title: 'Sin precio propio. Clic: ver qué locales se visitaron · Clic derecho (o mantener y arrastrar): marcar No disponible' },
       h('button', { class: 'man-add', type: 'button', 'data-noexport': '1', 'aria-label': 'Ver locales visitados de ' + row.s + ' en ' + sub,
         onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } })), sub, row);
@@ -1802,8 +1818,8 @@ function cell0(row, sub, first) {
     node.title += '\nClic derecho: marcar No disponible en ' + sub;
     ndTd(td, sub, row);
   }
-  if (c.a) td.append(h('span', { class: 'arr', 'aria-label': c.a > 0 ? 'sobre el plan' : 'bajo el plan' }, c.a > 0 ? '↑' : '↓'));
-  if (c.r && S.tema.marca) td.append(h('span', { class: 'dlt ' + (c.v > c.pv ? 'up' : 'dn'), title: 'Antes ' + money(c.pv) + ' · ' + (c.v > c.pv ? 'subió' : 'bajó') + ' ' + money(Math.abs(c.v - c.pv)), 'aria-label': c.v > c.pv ? 'subió' : 'bajó' }, c.v > c.pv ? '▲' : '▼'));
+  if (c.a) td.append(h('span', { class: 'arr ' + (c.a > 0 ? 'pu' : 'pd'), 'aria-label': c.a > 0 ? 'sobre el plan' : 'bajo el plan' }, c.a > 0 ? SIM('planUp') : SIM('planDn')));
+  if (c.r && S.tema.marca) td.append(h('span', { class: 'dlt ' + (c.v > c.pv ? 'up' : 'dn'), title: 'Antes ' + money(c.pv) + ' · ' + (c.v > c.pv ? 'subió' : 'bajó') + ' ' + money(Math.abs(c.v - c.pv)), 'aria-label': c.v > c.pv ? 'subió' : 'bajó' }, c.v > c.pv ? SIM('chgUp') : SIM('chgDn')));
   return td;
 }
 function initRevisar() {
@@ -1816,7 +1832,7 @@ function renderLegend() {
     h('span', null, h('i', { class: 'sw', style: 'background:var(--b1)' }), 'CN a $0.30–$2.00 del promedio'),
     h('span', null, h('i', { class: 'sw', style: 'background:var(--b2)' }), 'CN a más de $2.00 del promedio'),
     h('span', null, h('b', { style: 'color:var(--red)' }, '$0.00'), 'cambió $0.20 o más vs relevo anterior'),
-    h('span', null, h('b', null, '↑ ↓'), '$0.10 o más sobre / bajo el plan promocional'),
+    h('span', null, h('b', null, SIM('planUp') + ' ' + SIM('planDn')), '$0.10 o más sobre / bajo el plan promocional'),
     h('span', null, h('u', null, 'Subrayado'), 'clic en un precio: locales en esa moda y todas sus fotos'),
     h('span', null, h('i', null, 'Cursiva'), 'MICO/MINI toman el precio de HIPER si no tienen relevo'),
     h('span', null, h('b', { style: 'background:#FFFF00;padding:0 4px' }, '✎'), 'amarillo: precio manual de ese día; se reemplaza solo cuando una encuesta trae precio (clic para editarlo)'));
@@ -1905,7 +1921,7 @@ function insightAyer(host, items, subs, out) {
   function dc(v, n) { return v.toFixed(n).replace('.', ','); }
   function sku(q) { return q.s.replace(/ Lata/g, '').replace(/ Nr/g, ''); }
   function cent2(x) { x = Math.abs(x); var c = Math.round(x * 100); return c < 100 ? c + (c === 1 ? ' centavo' : ' centavos') : '$' + dc(x, 2); }
-  function linea(q) { var up = q.v > q.a; return h('div', { style: 'margin:0 0 4px 4px' }, (up ? '⬆️ ' : '⬇️ ') + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ', h('strong', { style: 'color:' + (up ? '#b3261e' : '#1b7a3a') }, (up ? 'subió ' : 'bajó ') + cent2(q.v - q.a)), ' — precio actual ', h('strong', null, '$' + dc(q.v, 2)), ' vs $' + dc(q.a, 2), q.esc ? h('span', { style: 'background:#FFF59D;color:#3b3200;border-radius:6px;padding:0 6px;margin-left:6px;font-weight:700' }, '⭐ actualmente en precio escalera' + (q.orig != null ? ', precio original $' + dc(q.orig, 2) : '')) : null); }
+  function linea(q) { var up = q.v > q.a; return h('div', { style: 'margin:0 0 4px 4px' }, (up ? XSIM('txtUp') : XSIM('txtDn')) + ' ' + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ', h('strong', { style: 'color:' + (up ? '#b3261e' : '#1b7a3a') }, (up ? 'subió ' : 'bajó ') + cent2(q.v - q.a)), ' — precio actual ', h('strong', null, '$' + dc(q.v, 2)), ' vs $' + dc(q.a, 2), q.esc ? h('span', { style: 'background:#FFF59D;color:#3b3200;border-radius:6px;padding:0 6px;margin-left:6px;font-weight:700' }, '⭐ actualmente en precio escalera' + (q.orig != null ? ', precio original $' + dc(q.orig, 2) : '')) : null); }
   function top(l) { return l.slice().sort(function (x, y) { return Math.abs(y.pct) - Math.abs(x.pct); }).filter(function (x, i) { return i < 2 || Math.abs(x.pct) >= 3; }).slice(0, 4); }
   function signo(l) { var t = 0; l.forEach(function (x) { t += x.pct; }); var m = t / l.length; return Math.abs(m) < 0.5 ? 0 : m > 0 ? 1 : -1; }
   ej.push(h('p', { style: 'margin:0 0 10px;font-weight:700;color:var(--navy);font-size:1.05em' }, 'Resumen ejecutivo · hoy contra ' + (S.base ? 'el ' : 'ayer (') + d.prevTxt + (S.base ? '' : ')')));
@@ -1968,7 +1984,7 @@ function insightAyer(host, items, subs, out) {
     var fch2 = cd2.length === 3 ? cd2[2] + ' ' + MES2[(+cd2[1] || 1) - 1] : '';
     var money2 = function (v) { return '$' + dc(Math.abs(v), 2); };
     var tx = ['*Variación de precios | hoy vs ' + (S.base ? d.prevTxt : 'ayer') + '*'];
-    var lineaWa = function (q) { var u = q.v > q.a; return (u ? '⬆️ ' : '⬇️ ') + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ' + (u ? 'subió ' : 'bajó ') + cent2(q.v - q.a) + ' — precio actual $' + dc(q.v, 2) + ' vs $' + dc(q.a, 2) + (q.esc ? ' ⭐ precio escalera' + (q.orig != null ? ' (original $' + dc(q.orig, 2) + ')' : '') : ''); };
+    var lineaWa = function (q) { var u = q.v > q.a; return (u ? XSIM('txtUp') : XSIM('txtDn')) + ' ' + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ' + (u ? 'subió ' : 'bajó ') + cent2(q.v - q.a) + ' — precio actual $' + dc(q.v, 2) + ' vs $' + dc(q.a, 2) + (q.esc ? ' ⭐ precio escalera' + (q.orig != null ? ' (original $' + dc(q.orig, 2) + ')' : '') : ''); };
     var cads = {}; L.forEach(function (x) { (cads[x.cad] = cads[x.cad] || []).push(x); });
     Object.keys(cads).sort().forEach(function (k) {
       var lst = cads[k].slice().sort(function (x, y) { return Math.abs(y.pct) - Math.abs(x.pct); });
@@ -2028,7 +2044,7 @@ function insightPlan(host, items, subs, out) {
       : 'En ' + k + ', ' + (o.n > 1 ? '1 de ' + o.n + ' precios está ' : 'el precio está ') + (o.up ? 'por encima' : 'por debajo') + ' del plan promocional:';
     var bl = [h('div', { style: 'font-weight:700;color:var(--navy)' }, '🔹 ' + k), h('div', { style: 'margin:2px 0 4px' }, frase)];
     tot.forEach(function (q) {
-      bl.push(h('div', { style: 'margin:0 0 4px 4px' }, (q.dif > 0 ? '⬆️ ' : '⬇️ ') + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ',
+      bl.push(h('div', { style: 'margin:0 0 4px 4px' }, (q.dif > 0 ? XSIM('txtUp') : XSIM('txtDn')) + ' ' + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ',
         h('strong', { style: 'color:' + (q.dif > 0 ? '#b3261e' : '#1b7a3a') }, cent(q.dif) + (q.dif > 0 ? ' por encima' : ' por debajo') + ' del plan promocional'),
         ' — precio actual ', h('strong', null, dc(q.v)), ' vs ' + dc(q.plan),
         q.esc ? h('span', { style: 'background:#FFF59D;color:#3b3200;border-radius:6px;padding:0 6px;margin-left:6px;font-weight:700' }, '⭐ actualmente en precio escalera' + (q.orig != null ? ', precio original ' + dc(q.orig) : '')) : null));
@@ -2046,7 +2062,7 @@ function insightPlan(host, items, subs, out) {
     if (!lst.length) return;
     tx.push('', '🔹 *' + k + '*');
     lst.forEach(function (q) {
-      tx.push((q.dif > 0 ? '⬆️ ' : '⬇️ ') + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ' + cent(q.dif) + (q.dif > 0 ? ' por encima' : ' por debajo') + ' del plan promocional — precio actual ' + dc(q.v) + ' vs ' + dc(q.plan) + (q.esc ? ' ⭐ precio escalera' + (q.orig != null ? ' (original ' + dc(q.orig) + ')' : '') : ''));
+      tx.push((q.dif > 0 ? XSIM('txtUp') : XSIM('txtDn')) + ' ' + sku(q) + (q.sub === q.cad ? '' : ' (' + q.sub + ')') + ': ' + cent(q.dif) + (q.dif > 0 ? ' por encima' : ' por debajo') + ' del plan promocional — precio actual ' + dc(q.v) + ' vs ' + dc(q.plan) + (q.esc ? ' ⭐ precio escalera' + (q.orig != null ? ' (original ' + dc(q.orig) + ')' : '') : ''));
     });
   });
   if (L.length) {
@@ -2242,9 +2258,14 @@ function cmpTsv() {
 }
 
 function cmpCell(g, row, sub, first) {
+  var td = cmpCell0(g, row, sub, first), c = cmpCelda(g, row.k, sub);
+  if (c && S.cond.web.reglas.length) { var sk = S.data.comp.skus[row.k], rs = condAplicables('web', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, marca: sk.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
+  return td;
+}
+function cmpCell0(g, row, sub, first) {
   var c = cmpCelda(g, row.k, sub);
   if (!c && esND(row.k, sub)) return ndTd(h('td', { class: 'na' + (first ? ' grp-sep' : ''), title: 'No disponible. Clic: ver detalle · Clic derecho (o mantener y arrastrar): quitar N/D' },
-    h('button', { class: 'na-b', type: 'button', 'aria-label': 'No disponible: ' + row.s + ' en ' + sub, onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } }, 'N/D')), sub, row);
+    h('button', { class: 'na-b', type: 'button', 'aria-label': 'No disponible: ' + row.s + ' en ' + sub, onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } }, SIM('na'))), sub, row);
   if (!c) return ndTd(h('td', { class: 'nd' + (first ? ' grp-sep' : ''), title: 'Sin precio en esta selección. Clic derecho (o mantener y arrastrar): marcar No disponible' },
     h('button', { class: 'man-add', type: 'button', 'data-noexport': '1', 'aria-label': 'Ingresar precio manual de ' + row.s + ' en ' + sub, title: 'Sin precio. Clic para ingresar un precio manual · Clic derecho: No disponible',
       onclick: function (e) { openManual(e.currentTarget, sub, row.k, row.s, null); } })), sub, row);
@@ -2267,7 +2288,7 @@ function cmpCell(g, row, sub, first) {
   var btn = h('button', { class: 'price num link' + (c.man ? ' man' : ''), type: 'button', 'data-pop': '1', 'aria-haspopup': 'dialog', title: tip.join('\n') + (c.man ? '\nClic: editar o quitar el precio manual' : '\nClic: ver locales y fotos'),
     onclick: function (e) { if (c.man) openManual(e.currentTarget, sub, row.k, row.s, c); else openDetalle(e.currentTarget, row, sub, c); } }, money(c.v));
   var td = h('td', { class: cls.concat(first ? ['grp-sep'] : []).join(' ') }, btn, escBtn(row, sub, c),
-    dif ? h('span', { class: 'arr ' + (dif > 0 ? 'up' : 'dn'), 'aria-label': dif > 0 ? 'CN más caro que la competencia' : 'CN más barato que la competencia' }, (dif > 0 ? '▲' : '▼') + (fuerte ? (dif > 0 ? '▲' : '▼') : '')) : null);
+    dif ? h('span', { class: 'arr ' + (dif > 0 ? 'up' : 'dn'), 'aria-label': dif > 0 ? 'CN más caro que la competencia' : 'CN más barato que la competencia' }, (function (sm) { return sm + (fuerte ? sm : ''); })(dif > 0 ? SIM('cmpUp') : SIM('cmpDn'))) : null);
   if (c.inh) { btn.title += '\nClic derecho: marcar No disponible en ' + sub; ndTd(td, sub, row); }
   return td;
 }
@@ -2333,8 +2354,8 @@ function renderCmpTable() {
   t.append(tb);
 
   lg.append(
-    h('span', null, h('i', { class: 'sw', style: 'background:var(--hi)' }), 'CN más caro que la competencia ▲'),
-    h('span', null, h('i', { class: 'sw', style: 'background:var(--lo)' }), 'CN más barato ▼'),
+    h('span', null, h('i', { class: 'sw', style: 'background:var(--hi)' }), 'CN más caro que la competencia ' + SIM('cmpUp')),
+    h('span', null, h('i', { class: 'sw', style: 'background:var(--lo)' }), 'CN más barato ' + SIM('cmpDn')),
     h('span', null, h('i', { class: 'sw', style: 'background:#fff' }), 'Sin color: competencia, mismo precio o sin referencia'),
     h('span', null, h('i', { class: 'sw', style: 'background:#FFFF00' }), 'Sin precio'),
     h('span', null, h('i', null, 'Cursiva'), 'precio copiado de otra subcadena de su familia'),
@@ -2353,19 +2374,25 @@ initCmpTools();
 /* ---------- Resumen para WhatsApp: imagen + texto (hoy vs ayer) e imagen + texto (contra el plan) ---------- */
 function waComa(v) { return Number(v).toFixed(2).replace('.', ','); }
 function waDinero(v) { var c = Math.round(v * 100); return c === 0 ? '$ -' : '$' + (c < 0 ? '-' : ' ') + waComa(Math.abs(c) / 100); }
-var WA_NAVY = '#12296b', WA_BD = '1px solid #222';
+var WA_BD = '1px solid #222';
 function waTd(txt, st, extra) { var a = { style: 'border:' + (extra && extra.nb ? '0' : '1px solid #444') + ';padding:2px 8px;white-space:nowrap;font:14px/1.35 Calibri,Arial,sans-serif;' + (st || '') }; return h('td', a, txt); }
-function waTh(txt, st) { return h('th', { style: 'background:' + WA_NAVY + ';color:#fff;border:1px solid #fff;padding:6px 8px;font:700 15px/1.3 Calibri,Arial,sans-serif;white-space:nowrap;' + (st || '') }, txt); }
+function waTh(txt, st) { return h('th', { style: 'background:' + XL('hdr') + ';color:' + XL('hdr', 'fg') + ';border:1px solid #fff;padding:6px 8px;font:700 15px/1.3 Calibri,Arial,sans-serif;white-space:nowrap;' + (st || '') }, txt); }
 /** Celda de precio como en el Excel: verde = CN debajo de la competencia, naranja = encima, ↑↓ = contra el plan, N/D en gris. */
 function waCelda(g, row, sk, sub) {
   var c = cmpCelda(g, row.k, sub), base = 'text-align:right;';
-  if (!c) return waTd(esND(row.k, sub) ? 'N/D' : '', base + (esND(row.k, sub) ? 'background:#D9DCE3;text-align:center;' : ''));
+  if (!c) { var nd = esND(row.k, sub); return waTd(nd ? XSIM('na') : '', base + (nd ? 'background:' + XL('na') + ';' + (XL('na', 'fg') ? 'color:' + XL('na', 'fg') + ';' : '') + 'text-align:center;' : '')); }
   var dif = cmpDif(c), pct = c.ref && c.ref[S.cmpModo] ? (c.v / c.ref[S.cmpModo] - 1) * 100 : 0;
   if (dif && Math.abs(pct) < S.tema.tol) dif = 0;
-  var bg = c.esc ? '#FFFF00' : dif === 1 ? '#F8CBAD' : dif === -1 ? '#C6EFCE' : '';
-  var arr = '';
-  if (sk.m === 'CN' && sk.plan != null) { var d = Math.round(c.v * 100) - Math.round(sk.plan * 100); if (d >= S.planMin && d > 0) arr = ' ↑'; else if (-d >= S.planMin && d < 0) arr = ' ↓'; }
-  return waTd(waComa(c.v) + arr, base + (bg ? 'background:' + bg + ';' : ''));
+  var id = c.esc ? 'esc' : dif === 1 ? 'hi' : dif === -1 ? 'lo' : '';
+  var bg = id ? XL(id) : '', fg = id ? XL(id, 'fg') : '';
+  var arr = '', ar = null;
+  if (sk.m === 'CN' && sk.plan != null) { var d = Math.round(c.v * 100) - Math.round(sk.plan * 100); if (d >= S.planMin && d > 0) ar = 'planUp'; else if (-d >= S.planMin && d < 0) ar = 'planDn'; }
+  var rs = condAplicables('xls', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, marca: sk.m, sub: sub }), neg = false, antes = '', desp = '';
+  rs.forEach(function (r) { if (r.bg) bg = r.bg; if (r.fg) fg = r.fg; if (r.neg) neg = true; if (r.sim) { if (r.pos === 'antes') antes += r.sim + ' '; else desp += ' ' + r.sim; } });
+  var parts = [antes + waComa(c.v)];
+  if (ar) parts.push(h('span', { style: XL(ar, 'fg') ? 'color:' + XL(ar, 'fg') : '' }, ' ' + XSIM(ar)));
+  if (desp) parts.push(desp);
+  return waTd(parts, base + (bg ? 'background:' + bg + ';' : '') + (fg ? 'color:' + fg + ';' : '') + (neg ? 'font-weight:700;' : ''));
 }
 function waLeyenda(items) {
   return h('table', { style: 'border-collapse:collapse;margin-top:14px' }, items.map(function (x) {
@@ -2375,7 +2402,7 @@ function waLeyenda(items) {
 function waTablaCadena(gs, subs, filtro, titulo, conLeyenda) {
   var comp = S.data.comp, t = h('table', { style: 'border-collapse:collapse;background:#fff' });
   t.append(h('thead', null,
-    h('tr', null, h('th', { colspan: 3 + subs.length, style: 'background:' + WA_NAVY + ';color:#fff;padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, titulo || 'PRECIOS DE LA CADENA')),
+    h('tr', null, h('th', { colspan: 3 + subs.length, style: 'background:' + XL('hdr') + ';color:' + XL('hdr', 'fg') + ';padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, titulo || 'PRECIOS DE LA CADENA')),
     h('tr', null, [waTh('Orden', 'width:60px'), waTh('SKU', 'min-width:230px'), waTh('Marca', 'width:70px')].concat(subs.map(function (s) { return waTh(s.id, 'min-width:76px'); })))));
   var tb = h('tbody'), n = 0, prev = false;
   gs.forEach(function (g) {
@@ -2391,7 +2418,7 @@ function waTablaCadena(gs, subs, filtro, titulo, conLeyenda) {
     });
   });
   t.append(tb);
-  return { t: t, n: n, ley: conLeyenda === false ? null : waLeyenda([['#FFFF00', 'precio en escalera'], ['#C6EFCE', 'precio debajo de la competencia'], ['#F8CBAD', 'precio encima de la competencia']]) };
+  return { t: t, n: n, ley: conLeyenda === false ? null : waLeyenda([[XL('esc'), 'precio en escalera'], [XL('lo'), 'precio debajo de la competencia'], [XL('hi'), 'precio encima de la competencia']]) };
 }
 function waTablaPlan(gs, subs) {
   var comp = S.data.comp, filas = [];
@@ -2409,18 +2436,23 @@ function waTablaPlan(gs, subs) {
   var n = subs.length;
   var wrap = h('table', { style: 'border-collapse:collapse;background:#fff' });
   var hd = h('tr', null, [waTh('Plan promocional', 'min-width:120px')].concat(subs.map(function (s) { return waTh(s.id, 'min-width:76px'); })));
-  wrap.append(h('thead', null, h('tr', null, h('th', { colspan: 1 + n, style: 'background:' + WA_NAVY + ';color:#fff;padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, 'PRECIO VS PLAN PROMOCIONAL')), hd));
+  wrap.append(h('thead', null, h('tr', null, h('th', { colspan: 1 + n, style: 'background:' + XL('hdr') + ';color:' + XL('hdr', 'fg') + ';padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, 'PRECIO VS PLAN PROMOCIONAL')), hd));
   var tb = h('tbody');
   filas.forEach(function (r) {
     var tr = h('tr', null, waTd('$ ' + waComa(r.sk.plan), 'text-align:right;'));
-    r.difs.forEach(function (d) { tr.append(waTd(d == null ? '' : waDinero(d / 100), 'text-align:right;' + (d == null || d === 0 ? '' : 'background:' + (d < 0 ? '#4CD964' : '#FF4B4B') + ';'))); });
+    r.difs.forEach(function (d, i) {
+      var bg = d == null || d === 0 ? '' : XL(d < 0 ? 'pLo' : 'pHi'), fg = d == null || d === 0 ? '' : XL(d < 0 ? 'pLo' : 'pHi', 'fg'), neg = false, antes = '', desp = '';
+      var c2 = d == null ? null : cmpCelda(r.g, r.f[0], subs[i].id);
+      if (c2) condAplicables('xls', { v: c2.v, plan: r.sk.plan, pv: c2.pv, ref: null, marca: r.sk.m, sub: subs[i].id }).forEach(function (q) { if (q.bg) bg = q.bg; if (q.fg) fg = q.fg; if (q.neg) neg = true; if (q.sim) { if (q.pos === 'antes') antes += q.sim + ' '; else desp += ' ' + q.sim; } });
+      tr.append(waTd(d == null ? '' : antes + waDinero(d / 100) + desp, 'text-align:right;' + (bg ? 'background:' + bg + ';' : '') + (fg ? 'color:' + fg + ';' : '') + (neg ? 'font-weight:700;' : '')));
+    });
     tb.append(tr);
   });
   wrap.append(tb);
   var root = h('div', { style: 'display:block;width:max-content;background:#fff;padding:10px' },
     h('div', { style: 'display:flex;gap:26px;align-items:flex-start' },
       h('div', null, L.t, L.ley),
-      h('div', null, wrap, waLeyenda([['#4CD964', 'precio debajo del plan promocional'], ['#FF4B4B', 'precio encima del plan promocional']]))));
+      h('div', null, wrap, waLeyenda([[XL('pLo'), 'precio debajo del plan promocional'], [XL('pHi'), 'precio encima del plan promocional']]))));
   return { el: root, n: filas.length };
 }
 function waBloque(num, titulo, desc, imgEl, vacio, texto, nombre) {
@@ -3932,6 +3964,262 @@ aplicarTema();
 $('#btnAjustes').addEventListener('click', openAjustes);
 (function () { var c = $('#cmpSoloDif'); c.checked = S.soloDif; c.addEventListener('change', function () { S.soloDif = c.checked; savePrefs(); if (S.data && S.data.comp) renderCmpTable(); }); })();
 
+/* ---------- Condicionales: colores, íconos, símbolos y reglas propias. Dos grupos separados: Web (pantallas) y Excel (imágenes tipo Excel y archivo .xlsx) ---------- */
+var COND_KEY = 'precios.cond';
+/* Cada elemento: bg/fg = color por defecto ('' = sin color propio), bgKey/fgKey = campo del tema que ya lo guardaba, sim = símbolo por defecto */
+var COND_EL = {
+  web: [
+    { id: 'hi', n: 'CN más caro que la competencia', ej: '$9.99', bgKey: 'hi', fg: '' },
+    { id: 'lo', n: 'CN más barato que la competencia', ej: '$7.49', bgKey: 'lo', fg: '' },
+    { id: 'semOk', n: 'Semáforo: dentro de tolerancia', ej: '$8.50', bgKey: 'semOk', fg: '' },
+    { id: 'semAm', n: 'Semáforo: un poco fuera', ej: '$8.90', bgKey: 'semAm', fg: '' },
+    { id: 'semRo', n: 'Semáforo: muy fuera', ej: '$9.99', bgKey: 'semRo', fg: '' },
+    { id: 'b1', n: 'Control: CN entre $0.30 y $2.00 del promedio', ej: '$8.20', bg: '#A2D9FC', fg: '' },
+    { id: 'b2', n: 'Control: CN a más de $2.00 del promedio', ej: '$10.50', bg: '#63A2D4', fg: '' },
+    { id: 'esc', n: 'Precio escalera', ej: '$8.00', bg: '#FFF59D', fg: '#3b3200' },
+    { id: 'nd', n: 'Sin precio (Competencia)', ej: '', bg: '#FFFF00' },
+    { id: 'na', n: 'No disponible', ej: '', bg: '#E3E7ED', fg: '#5B6778', sim: 'N/D' },
+    { id: 'man', n: 'Precio manual del día', ej: '$8.25', bg: '#FFFF00' },
+    { id: 'cmpUp', n: 'Flecha: CN más caro (Competencia)', ej: '', fgKey: 'arrUp', sim: '▲' },
+    { id: 'cmpDn', n: 'Flecha: CN más barato (Competencia)', ej: '', fgKey: 'arrDn', sim: '▼' },
+    { id: 'planUp', n: 'Flecha: sobre el plan promocional', ej: '', fg: '#5B6B80', sim: '↑' },
+    { id: 'planDn', n: 'Flecha: bajo el plan promocional', ej: '', fg: '#5B6B80', sim: '↓' },
+    { id: 'chgUp', n: 'Marca: el precio subió vs relevo anterior', ej: '', fg: '#E01616', sim: '▲' },
+    { id: 'chgDn', n: 'Marca: el precio bajó vs relevo anterior', ej: '', fg: '#067647', sim: '▼' },
+    { id: 'xmin', n: 'Línea del precio más bajo del SKU', ej: '', fg: '#067647' },
+    { id: 'xmax', n: 'Línea del precio más alto del SKU', ej: '', fg: '#E01616' }
+  ],
+  xls: [
+    { id: 'hdr', n: 'Encabezado de las tablas', ej: 'Encabezado', bg: '#12296b', fg: '#FFFFFF' },
+    { id: 'hi', n: 'Precio encima de la competencia', ej: '9,99', bg: '#F8CBAD', fg: '' },
+    { id: 'lo', n: 'Precio debajo de la competencia', ej: '7,49', bg: '#C6EFCE', fg: '' },
+    { id: 'esc', n: 'Precio en escalera', ej: '8,00', bg: '#FFFF00', fg: '' },
+    { id: 'na', n: 'No disponible', ej: '', bg: '#D9DCE3', fg: '', sim: 'N/D' },
+    { id: 'pLo', n: 'Diferencia debajo del plan promocional', ej: '$-0,05', bg: '#4CD964', fg: '' },
+    { id: 'pHi', n: 'Diferencia encima del plan promocional', ej: '$ 0,05', bg: '#FF4B4B', fg: '' },
+    { id: 'planUp', n: 'Flecha: sobre el plan promocional', ej: '', fg: '', sim: '↑' },
+    { id: 'planDn', n: 'Flecha: bajo el plan promocional', ej: '', fg: '', sim: '↓' },
+    { id: 'txtUp', n: 'Ícono en el texto del resumen: subió', ej: '', sim: '⬆️' },
+    { id: 'txtDn', n: 'Ícono en el texto del resumen: bajó', ej: '', sim: '⬇️' }
+  ]
+};
+var COND_CAMPOS = [['precio', 'el precio ($)'], ['difplan', 'la diferencia vs plan promocional ($)'], ['difayer', 'la diferencia vs relevo anterior ($)'], ['difcomp', 'la diferencia vs competencia (%)'], ['difcompUsd', 'la diferencia vs competencia ($)']];
+var COND_OPS = [['>', 'es mayor que'], ['>=', 'es mayor o igual a'], ['<', 'es menor que'], ['<=', 'es menor o igual a'], ['=', 'es igual a'], ['!=', 'es distinto de'], ['entre', 'está entre']];
+S.cond = { web: { el: {}, reglas: [] }, xls: { el: {}, reglas: [] } };
+var COND_UI = { w: 'web' };
+function condSpec(w, id) { var l = COND_EL[w]; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+function condDef(sp, k) { var key = sp[k + 'Key']; if (key) return TEMA_DEF[key]; return sp[k] || ''; }
+function condGet(w, id, k) {
+  var sp = condSpec(w, id); if (!sp) return '';
+  k = k || 'bg';
+  if (w === 'web' && sp[k + 'Key']) return S.tema[sp[k + 'Key']];
+  var o = S.cond[w].el[id]; return o && o[k] ? o[k] : condDef(sp, k);
+}
+function condSet(w, id, k, v) {
+  var sp = condSpec(w, id);
+  if (w === 'web' && sp[k + 'Key']) { S.tema[sp[k + 'Key']] = v || TEMA_DEF[sp[k + 'Key']]; aplicarTema(); return; }
+  var o = S.cond[w].el[id] || (S.cond[w].el[id] = {});
+  if (v) o[k] = v; else delete o[k];
+  if (!Object.keys(o).length) delete S.cond[w].el[id];
+}
+function condSim(w, id) { var sp = condSpec(w, id), o = S.cond[w].el[id]; return o && o.sim != null ? o.sim : (sp && sp.sim != null ? sp.sim : ''); }
+function SIM(id) { return condSim('web', id); }
+function XSIM(id) { return condSim('xls', id); }
+function XL(id, k) { return condGet('xls', id, k); }
+function condReset(w, id) {
+  var sp = condSpec(w, id);
+  delete S.cond[w].el[id];
+  ['bg', 'fg'].forEach(function (k) { if (w === 'web' && sp[k + 'Key']) S.tema[sp[k + 'Key']] = TEMA_DEF[sp[k + 'Key']]; });
+  aplicarTema();
+}
+/* ---- limpieza (los valores acaban en estilos CSS: solo se admiten colores #rrggbb) ---- */
+function condColor(x) { return typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x) ? x : ''; }
+function condLimpia(r) {
+  var campos = COND_CAMPOS.map(function (x) { return x[0]; }), ops = COND_OPS.map(function (x) { return x[0]; });
+  var v = parseFloat(r.v), v2 = parseFloat(r.v2);
+  return {
+    id: String(r.id || ('r' + Math.random().toString(36).slice(2, 8))).slice(0, 20), on: r.on !== false, n: String(r.n || 'Condicional').slice(0, 60),
+    campo: campos.indexOf(r.campo) >= 0 ? r.campo : 'precio', op: ops.indexOf(r.op) >= 0 ? r.op : '>', v: isFinite(v) ? v : 0, v2: isFinite(v2) ? v2 : 0,
+    marca: r.marca === 'CN' || r.marca === 'COMP' ? r.marca : '', sub: typeof r.sub === 'string' ? r.sub.slice(0, 30) : '',
+    bg: condColor(r.bg), fg: condColor(r.fg), neg: !!r.neg, sim: typeof r.sim === 'string' ? r.sim.slice(0, 8) : '', pos: r.pos === 'antes' ? 'antes' : 'despues'
+  };
+}
+function condCargar(o) {
+  if (!o || typeof o !== 'object') return;
+  ['web', 'xls'].forEach(function (w) {
+    var x = o[w]; if (!x || typeof x !== 'object') return;
+    var el = {};
+    if (x.el && typeof x.el === 'object') Object.keys(x.el).forEach(function (id) {
+      if (!condSpec(w, id)) return;
+      var q = x.el[id] || {}, n = {};
+      if (condColor(q.bg)) n.bg = q.bg; if (condColor(q.fg)) n.fg = q.fg; if (typeof q.sim === 'string') n.sim = q.sim.slice(0, 8);
+      if (Object.keys(n).length) el[id] = n;
+    });
+    S.cond[w].el = el;
+    S.cond[w].reglas = Array.isArray(x.reglas) ? x.reglas.filter(function (r) { return r && typeof r === 'object'; }).slice(0, 60).map(condLimpia) : [];
+  });
+}
+try { condCargar(JSON.parse(localStorage.getItem(COND_KEY) || 'null')); } catch (e) { /* ignorar */ }
+/* ---- reglas ---- */
+function condValorCampo(campo, x) {
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  if (campo === 'precio') return r2(x.v);
+  if (campo === 'difplan') return x.plan == null ? null : r2(x.v - x.plan);
+  if (campo === 'difayer') return x.pv == null ? null : r2(x.v - x.pv);
+  if (campo === 'difcomp') return x.ref ? Math.round((x.v / x.ref - 1) * 1000) / 10 : null;
+  if (campo === 'difcompUsd') return x.ref ? r2(x.v - x.ref) : null;
+  return null;
+}
+function condCumple(r, x) {
+  if (!r.on) return false;
+  if (r.marca === 'CN' && x.marca !== 'CN') return false;
+  if (r.marca === 'COMP' && x.marca === 'CN') return false;
+  if (r.sub && r.sub !== x.sub) return false;
+  var a = condValorCampo(r.campo, x); if (a == null) return false;
+  var v = Number(r.v), v2 = Number(r.v2), e = 0.0001;
+  switch (r.op) {
+    case '>': return a > v + e; case '>=': return a >= v - e; case '<': return a < v - e; case '<=': return a <= v + e;
+    case '=': return Math.abs(a - v) < e; case '!=': return Math.abs(a - v) >= e;
+    case 'entre': return a >= Math.min(v, v2) - e && a <= Math.max(v, v2) + e;
+  }
+  return false;
+}
+function condAplicables(w, x) { return S.cond[w].reglas.filter(function (r) { return condCumple(r, x); }); }
+function condPintarTd(td, rs) {
+  rs.forEach(function (r) {
+    if (r.bg) td.style.setProperty('background', r.bg, 'important');
+    if (r.fg) { td.style.color = r.fg; td.querySelectorAll('.price').forEach(function (e) { e.style.color = r.fg; }); }
+    if (r.neg) { td.style.fontWeight = '700'; td.querySelectorAll('.price').forEach(function (e) { e.style.fontWeight = '700'; }); }
+    if (r.sim) { var sp = h('span', { class: 'cd-sim', title: r.n }, r.sim); if (r.pos === 'antes') td.insertBefore(sp, td.firstChild); else td.append(sp); }
+  });
+}
+/* ---- estilos de la web (solo lo que se cambió; lo demás lo siguen dando las hojas de estilo de siempre) ---- */
+function aplicarCond() {
+  var css = [], g = function (id, k) { return condGet('web', id, k); }, cambio = function (id, k) { return g(id, k) !== condDef(condSpec('web', id), k); };
+  [['b1', '.mx td.b1'], ['b2', '.mx td.b2']].forEach(function (x) { if (cambio(x[0], 'bg')) css.push(x[1] + ',.mx tr:hover ' + x[1].slice(4) + '{background:' + g(x[0], 'bg') + '}'); });
+  [['hi', '.cmp td.hi,.mx td.hi'], ['lo', '.cmp td.lo,.mx td.lo'], ['semOk', 'td.sem-ok'], ['semAm', 'td.sem-am'], ['semRo', 'td.sem-ro'], ['b1', '.mx td.b1'], ['b2', '.mx td.b2']].forEach(function (x) {
+    var f = g(x[0], 'fg'); if (f) css.push(x[1].split(',').map(function (q) { return q + ',' + q + ' .price'; }).join(',') + '{color:' + f + '}');
+  });
+  if (cambio('esc', 'bg') || cambio('esc', 'fg')) css.push('td.esc,.mx td.esc,.cmp td.esc{background:' + g('esc', 'bg') + '!important;color:' + g('esc', 'fg') + '}td.esc .price{color:' + g('esc', 'fg') + '}');
+  if (cambio('nd', 'bg')) css.push('.cmp td.nd,.cmp tr:hover td.nd{background:' + g('nd', 'bg') + '}');
+  if (cambio('na', 'bg') || cambio('na', 'fg')) css.push('.mx td.na,.cmp td.na{background:' + g('na', 'bg') + '!important}.na-b{color:' + g('na', 'fg') + '}');
+  if (cambio('man', 'bg')) css.push('.mx td.manual,.mx td.manual.b1,.mx td.manual.b2{background:' + g('man', 'bg') + '!important}');
+  css.push('.arr.pu{color:' + g('planUp', 'fg') + '}.arr.pd{color:' + g('planDn', 'fg') + '}.dlt.up{color:' + g('chgUp', 'fg') + '}.dlt.dn{color:' + g('chgDn', 'fg') + '}td.x-min{box-shadow:inset 0 -3px 0 ' + g('xmin', 'fg') + '}td.x-max{box-shadow:inset 0 3px 0 ' + g('xmax', 'fg') + '}');
+  var el = document.getElementById('cond');
+  if (!el) { el = document.createElement('style'); el.id = 'cond'; document.head.append(el); }
+  el.textContent = css.join('\n');
+}
+/* ---- archivo .xlsx descargado: colores y flechas del grupo Excel ---- */
+function stylesCond(x) {
+  var seguro = function (t) { return String(t).replace(/["&<>]/g, ''); };
+  function rgb(c) { return 'FF' + c.slice(1).toUpperCase(); }
+  [['<fgColor rgb="FFF8CBAD"/>', 'hi'], ['<fgColor rgb="FFC6EFCE"/>', 'lo'], ['<fgColor rgb="FFFFFF00"/>', 'esc'], ['<fgColor rgb="FFD5DAE2"/>', 'na'], ['<fgColor rgb="FF0F2A5A"/>', 'hdr'], ['<fgColor rgb="FF4CD35A"/>', 'pLo'], ['<fgColor rgb="FFF0443A"/>', 'pHi']].forEach(function (p) {
+    x = x.split(p[0]).join('<fgColor rgb="' + rgb(XL(p[1])) + '"/>');
+  });
+  return x.split('0.00&quot; ↑&quot;').join('0.00&quot; ' + seguro(XSIM('planUp')) + '&quot;').split('0.00&quot; ↓&quot;').join('0.00&quot; ' + seguro(XSIM('planDn')) + '&quot;');
+}
+aplicarCond();
+/* ---- pantalla ---- */
+var CD_T = null;
+function condGuardar(rapido) {
+  try { localStorage.setItem(COND_KEY, JSON.stringify(S.cond)); localStorage.setItem(TEMA_KEY, JSON.stringify(S.tema)); } catch (e) { /* ignorar */ }
+  aplicarCond(); pushVista();
+  clearTimeout(CD_T);
+  CD_T = setTimeout(function () { refrescarVista(); if (S.data && S.data.comp) renderWa(); }, rapido ? 0 : 200);
+}
+function condColorInp(valor, defecto, onSet) {
+  var wrap = h('span', { class: 'cd-c' + (valor ? '' : ' vac') });
+  var inp = h('input', { type: 'color', value: valor || defecto || '#ffffff' });
+  inp.addEventListener('input', function () { wrap.classList.remove('vac'); onSet(inp.value); });
+  var x = h('button', { type: 'button', title: 'Quitar color', 'aria-label': 'Quitar color' }, '×');
+  x.addEventListener('click', function () { wrap.classList.add('vac'); inp.value = defecto || '#ffffff'; onSet(''); });
+  wrap.append(inp, x);
+  return wrap;
+}
+function condMuestra(m, w, sp) {
+  var bg = sp.bg !== undefined || sp.bgKey ? condGet(w, sp.id, 'bg') : '', fg = sp.fg !== undefined || sp.fgKey ? condGet(w, sp.id, 'fg') : '';
+  var sym = sp.sim !== undefined ? condSim(w, sp.id) : '';
+  var flecha = !sp.ej && /(Up|Dn)$/.test(sp.id), linea = sp.id === 'xmin' || sp.id === 'xmax';
+  m.style.background = flecha || linea ? '' : bg; m.style.color = fg || '';
+  var txt = linea ? '━━━' : flecha ? sym : sp.id === 'na' ? sym : (sp.ej || '') + (sym ? ' ' + sym : '');
+  m.textContent = txt || '—';
+}
+function condFilaBase(w, sp) {
+  var tr = h('tr'), m = h('span', { class: 'cd-m' });
+  condMuestra(m, w, sp);
+  var celdaBg = h('td'), celdaFg = h('td'), celdaSim = h('td');
+  var sinBg = sp.bg === undefined && !sp.bgKey, sinFg = sp.fg === undefined && !sp.fgKey;
+  if (!sinBg) celdaBg.append(condColorInp((w === 'web' && sp.bgKey) ? S.tema[sp.bgKey] : (S.cond[w].el[sp.id] || {}).bg, condDef(sp, 'bg'), function (v) { condSet(w, sp.id, 'bg', v); condMuestra(m, w, sp); condGuardar(); })); else celdaBg.append(h('span', { class: 'muted' }, '—'));
+  if (!sinFg) celdaFg.append(condColorInp((w === 'web' && sp.fgKey) ? S.tema[sp.fgKey] : (S.cond[w].el[sp.id] || {}).fg, condDef(sp, 'fg'), function (v) { condSet(w, sp.id, 'fg', v); condMuestra(m, w, sp); condGuardar(); })); else celdaFg.append(h('span', { class: 'muted' }, '—'));
+  if (sp.sim !== undefined) {
+    var i = h('input', { type: 'text', value: condSim(w, sp.id), maxlength: 8, size: 4, 'aria-label': 'Símbolo de ' + sp.n, style: 'min-height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px;text-align:center;background:var(--surface);color:var(--ink)' });
+    i.addEventListener('input', function () { var o = S.cond[w].el[sp.id] || (S.cond[w].el[sp.id] = {}); o.sim = i.value; condMuestra(m, w, sp); condGuardar(); });
+    celdaSim.append(i);
+  } else celdaSim.append(h('span', { class: 'muted' }, '—'));
+  var rs = h('button', { class: 'btn sm', type: 'button', title: 'Volver al valor original', onclick: function () { condReset(w, sp.id); condGuardar(true); renderCond(); } }, 'Original');
+  tr.append(h('td', null, sp.n), h('td', null, m), celdaBg, celdaFg, celdaSim, h('td', null, rs));
+  return tr;
+}
+function condReglaUI(w, r, i) {
+  var caja = h('div', { class: 'cd-r' + (r.on ? '' : ' off') });
+  var mu = h('span', { class: 'cd-m' }, w === 'web' ? '$55.00' : '55,00');
+  function pintaMu() { mu.style.background = r.bg || ''; mu.style.color = r.fg || ''; mu.style.fontWeight = r.neg ? '700' : '400'; mu.textContent = (r.pos === 'antes' && r.sim ? r.sim + ' ' : '') + (w === 'web' ? '$55.00' : '55,00') + (r.pos !== 'antes' && r.sim ? ' ' + r.sim : ''); }
+  function cambia(rapido) { pintaMu(); caja.classList.toggle('off', !r.on); condGuardar(rapido); }
+  function sel(opts, val, fn, lbl) { var s = h('select', { 'aria-label': lbl }, opts.map(function (o) { return h('option', { value: o[0], selected: o[0] === val ? true : null }, o[1]); })); s.addEventListener('change', function () { fn(s.value); }); return s; }
+  var on = h('input', { type: 'checkbox', checked: r.on ? true : null }); on.addEventListener('change', function () { r.on = on.checked; cambia(true); });
+  var nom = h('input', { type: 'text', value: r.n, maxlength: 60, 'aria-label': 'Nombre del condicional', style: 'min-width:220px;flex:1' }); nom.addEventListener('input', function () { r.n = nom.value; condGuardar(); });
+  var del = h('button', { class: 'btn sm', type: 'button', title: 'Eliminar este condicional', onclick: function () { S.cond[w].reglas.splice(i, 1); condGuardar(true); renderCond(); } }, 'Eliminar');
+  var v1 = h('input', { type: 'number', step: '0.01', value: r.v, style: 'width:90px', 'aria-label': 'Valor' }); v1.addEventListener('input', function () { var n = parseFloat(v1.value); r.v = isFinite(n) ? n : 0; cambia(); });
+  var v2 = h('input', { type: 'number', step: '0.01', value: r.v2, style: 'width:90px', 'aria-label': 'Segundo valor' }); v2.addEventListener('input', function () { var n = parseFloat(v2.value); r.v2 = isFinite(n) ? n : 0; cambia(); });
+  var y = h('span', { style: r.op === 'entre' ? '' : 'display:none' }, 'y '), vv2 = h('span', { style: r.op === 'entre' ? '' : 'display:none' }, v2);
+  var cmpSel = sel(COND_OPS, r.op, function (v) { r.op = v; y.style.display = vv2.style.display = v === 'entre' ? '' : 'none'; cambia(true); }, 'Operador');
+  var neg = h('input', { type: 'checkbox', checked: r.neg ? true : null }); neg.addEventListener('change', function () { r.neg = neg.checked; cambia(true); });
+  var sim = h('input', { type: 'text', value: r.sim, maxlength: 8, size: 4, placeholder: '⚠', 'aria-label': 'Símbolo' }); sim.addEventListener('input', function () { r.sim = sim.value; cambia(); });
+  caja.append(
+    h('div', { class: 'cd-f' }, h('label', null, on, 'Activo'), nom, mu, del),
+    h('div', { class: 'cd-f' }, h('span', null, 'Si'), sel(COND_CAMPOS, r.campo, function (v) { r.campo = v; cambia(true); }, 'Campo'), cmpSel, v1, y, vv2),
+    h('div', { class: 'cd-f' }, h('span', null, 'Aplicar a'),
+      sel([['', 'todos los SKU'], ['CN', 'solo SKU de CN'], ['COMP', 'solo la competencia']], r.marca, function (v) { r.marca = v; cambia(true); }, 'Marca'),
+      sel([['', 'todas las subcadenas']].concat(SUBS_ASE.map(function (x) { return [x, x]; })), r.sub, function (v) { r.sub = v; cambia(true); }, 'Subcadena')),
+    h('div', { class: 'cd-f' }, h('span', null, 'Pintar'),
+      h('label', null, 'Fondo', condColorInp(r.bg, '#fff3a3', function (v) { r.bg = v; cambia(); })),
+      h('label', null, 'Letra', condColorInp(r.fg, '#d50000', function (v) { r.fg = v; cambia(); })),
+      h('label', null, neg, 'Negrita'),
+      h('label', null, 'Símbolo', sim),
+      sel([['despues', 'después del precio'], ['antes', 'antes del precio']], r.pos, function (v) { r.pos = v; cambia(true); }, 'Posición del símbolo')));
+  pintaMu();
+  return caja;
+}
+function renderCond() {
+  var box = $('#condBox'); if (!box) return; box.replaceChildren();
+  var w = COND_UI.w, web = w === 'web';
+  var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo de condicionales' }, [['web', 'Condicionales Web'], ['xls', 'Condicionales Excel']].map(function (o) {
+    return h('button', { type: 'button', 'aria-pressed': String(w === o[0]), onclick: function () { COND_UI.w = o[0]; renderCond(); } }, o[1]);
+  }));
+  var info = h('p', { class: 'small muted', style: 'margin:8px 0 0;max-width:80ch' }, web
+    ? 'Web: lo que ves en las pantallas (Control de precios y Competencia). Los cambios se aplican al instante.'
+    : 'Excel: lo que sale en las imágenes estilo Excel (pestaña Resumen WhatsApp, las que copias y las que envía el bot) y en el archivo .xlsx que descargas. El .xlsx usa los colores y flechas base; los condicionales nuevos se ven en las imágenes.');
+  var t = h('table', { class: 'cd-t' }, h('thead', null, h('tr', null, ['Elemento', 'Muestra', 'Fondo', 'Letra', 'Símbolo', ''].map(function (x) { return h('th', null, x); }))));
+  var tb = h('tbody'); COND_EL[w].forEach(function (sp) { tb.append(condFilaBase(w, sp)); }); t.append(tb);
+  var reg = h('div', { class: 'stack', style: 'gap:10px' });
+  S.cond[w].reglas.forEach(function (r, i) { reg.append(condReglaUI(w, r, i)); });
+  if (!S.cond[w].reglas.length) reg.append(h('p', { class: 'small muted', style: 'margin:0' }, 'Todavía no hay condicionales propios. Ejemplo: «Si el precio es mayor que 50 → letra roja en negrita». Pulsa «Agregar condicional» y cámbialo a tu gusto.'));
+  var add = h('button', { class: 'btn primary', type: 'button', onclick: function () {
+    S.cond[w].reglas.push(condLimpia({ n: 'Precio mayor a $50', campo: 'precio', op: '>', v: 50, fg: '#D50000', neg: true }));
+    condGuardar(true); renderCond();
+  } }, '＋ Agregar condicional');
+  var rest = h('button', { class: 'btn', type: 'button', onclick: function () {
+    if (!confirm('¿Volver todos los colores y símbolos de «' + (web ? 'Web' : 'Excel') + '» a los originales y borrar sus condicionales nuevos?')) return;
+    COND_EL[w].forEach(function (sp) { condReset(w, sp.id); }); S.cond[w].reglas = []; condGuardar(true); renderCond();
+  } }, 'Restablecer ' + (web ? 'Web' : 'Excel'));
+  box.append(
+    h('div', { class: 'card', style: 'padding:var(--s4)' }, seg, info),
+    h('div', { class: 'card', style: 'padding:var(--s4);overflow:auto' }, h('h3', { style: 'margin:0 0 4px' }, 'Colores, íconos y símbolos actuales'), h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'Cambia el fondo, el color de la letra o el símbolo de cada elemento. «×» deja el color original; «Original» restablece la fila.'), t),
+    h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 4px' }, 'Condicionales nuevos'),
+      h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Cada regla se evalúa sobre el precio de cada celda. Si varias se cumplen, las de más abajo mandan sobre las de arriba. Se guardan en la base y las ve también el bot.'), reg,
+      h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' }, add, rest)));
+}
+
 /* ---------- Rediseño: encabezado por pestaña, tema claro/oscuro, KPIs de carga, directorio ECM ---------- */
 var HERO = {
   control: ['Control de precios', 'Matriz de precios por SKU y cadena para la fecha elegida, con marcas de cambio, mínimos y máximos.'],
@@ -3942,11 +4230,12 @@ var HERO = {
   skus: ['SKU y marcas', 'Catálogo de productos y la marca asignada a cada uno.'],
   ase: ['Asesores', 'Quién está en el local ahora y el directorio de asesores para llamar o escribir por WhatsApp.'],
   locales: ['Locales', 'Define en qué cadena y subcadena está cada local; al corregirlo se recalcula todo.'],
+  cond: ['Condicionales', 'Colores, íconos y símbolos de la web y del Excel, y tus propias reglas (por ejemplo: precio mayor a $50 en rojo).'],
   cargas: ['Cargas de datos', 'Sube precios, plan promocional, plantilla ECM o check-in; el tipo se detecta solo.']
 };
 function pintarHero(t) { var x = HERO[t] || HERO.control; $('#heroT').textContent = x[0]; $('#heroP').textContent = x[1]; }
 (function () {
-  var f = setTab; setTab = function (t) { f(t); pintarHero(t); if (t === 'cargas') renderCgKp(); if (t === 'ase') renderEcm(); if (t === 'locales') cargarLocales(); };
+  var f = setTab; setTab = function (t) { f(t); pintarHero(t); if (t === 'cargas') renderCgKp(); if (t === 'ase') renderEcm(); if (t === 'locales') cargarLocales(); if (t === 'cond') renderCond(); };
   pintarHero('control');
   var MK = 'precios.modo';
   function modo(m) { if (m === 'dark') document.documentElement.setAttribute('data-modo', 'dark'); else document.documentElement.removeAttribute('data-modo'); try { localStorage.setItem(MK, m); } catch (e) { /* ignorar */ } }
