@@ -512,6 +512,7 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
     <button class="tab" role="tab" id="tab-aud" aria-controls="p-aud" aria-selected="false" data-tab="aud">Auditoría</button>
     <button class="tab" role="tab" id="tab-skus" aria-controls="p-skus" aria-selected="false" data-tab="skus">SKU y marcas</button>
     <button class="tab" role="tab" id="tab-ase" aria-controls="p-ase" aria-selected="false" data-tab="ase">Asesores</button>
+    <button class="tab" role="tab" id="tab-ing" aria-controls="p-ing" aria-selected="false" data-tab="ing">Ingreso y jornada</button>
     <button class="tab" role="tab" id="tab-locales" aria-controls="p-locales" aria-selected="false" data-tab="locales">Locales</button>
     <button class="tab" role="tab" id="tab-cargas" aria-controls="p-cargas" aria-selected="false" data-tab="cargas">Cargas de datos</button>
     <button class="tab" role="tab" id="tab-cond" aria-controls="p-cond" aria-selected="false" data-tab="cond">Condicionales</button>
@@ -690,6 +691,9 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
       <div class="card-b"><div class="scroll" style="max-height:640px"><table class="tbl" id="locTbl"></table></div>
         <p class="small muted" style="margin:8px 0 0">Al cambiar la subcadena de un local, la cadena se actualiza sola y todos sus precios (de todos los meses) se recalculan. «Excluir» saca el local de todos los cálculos, pero queda guardado: míralo con el estado «Excluidos» y devuélvelo con «Automática» si fue un error. Todo se guarda en la hoja «LOCALES» y se mantiene al volver a subir el Excel. Con los filtros puedes aplicar un cambio a varios locales a la vez.</p></div>
     </div>
+  </section>
+  <section class="panel" id="p-ing" role="tabpanel" aria-labelledby="tab-ing" hidden>
+    <div class="stack" id="ingBox"></div>
   </section>
   <!-- CONDICIONALES -->
   <section class="panel" id="p-cond" role="tabpanel" aria-labelledby="tab-cond" hidden>
@@ -931,6 +935,27 @@ var Parse = (function () {
       if ((m = s.match(/^(\d{1,2}):(\d{2})/))) { var y = toYmd(fechaV); return y ? Math.round(Date.UTC(Math.floor(y / 10000), Math.floor(y / 100) % 100 - 1, y % 100, +m[1], +m[2]) / 60000) : (+m[1]) * 60 + (+m[2]); }
       var d = new Date(s.replace(' ', 'T')); return isNaN(d) ? 0 : Math.round(d.getTime() / 60000);
     }
+    c['Regional'] = findCol(h, 'Regional'); c['Check-out por el sistema'] = findCol(h, 'Check-out por el sistema'); c['¿Check-out automático?'] = findCol(h, '¿Check-out automático?');
+    function seg(v) { // hora del día en segundos o null
+      if (v == null || v === '') return null;
+      if (typeof v === 'number') return Math.round((v - Math.floor(v)) * 86400);
+      if (v instanceof Date) return v.getHours() * 3600 + v.getMinutes() * 60 + v.getSeconds();
+      var m = String(v).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0)) : null;
+    }
+    var dias = [], vistoD = {};
+    for (var q = 1; q < aoa.length; q++) {
+      var rw = aoa[q]; if (!rw) continue;
+      var emp0 = String(g(rw, 'Empleado') == null ? '' : g(rw, 'Empleado')).trim(); if (!emp0) continue;
+      var f0 = toYmd(g(rw, 'Fecha del itinerario') != null && g(rw, 'Fecha del itinerario') !== '' ? g(rw, 'Fecha del itinerario') : g(rw, 'Fecha de la visita')); if (!f0) continue;
+      var fecha = Math.floor(f0 / 10000) + '-' + ('0' + Math.floor(f0 / 100) % 100).slice(-2) + '-' + ('0' + f0 % 100).slice(-2);
+      var es = colEnt.map(function (n) { return seg(g(rw, n)); }).filter(function (x) { return x != null; });
+      var ss = ['Hora de salida', 'Último check-out manual', 'Check-out automático'].filter(function (n) { return c[n] >= 0; }).map(function (n) { return seg(g(rw, n)); }).filter(function (x) { return x != null; });
+      var e0 = es.length ? Math.min.apply(null, es) : null, s0 = ss.length ? Math.max.apply(null, ss) : null;
+      var sy = 0; if (c['Check-out por el sistema'] >= 0) { var sv1 = String(g(rw, 'Check-out por el sistema') == null ? '' : g(rw, 'Check-out por el sistema')).trim().toLowerCase(); if (sv1 === 'sí' || sv1 === 'si' || sv1 === 'yes' || sv1 === '1' || sv1 === 'true') sy = 1; }
+      var pdv0 = String(g(rw, 'Punto de venta') || '').replace(/^"|"$/g, '');
+      var fila = [fecha, emp0, String(g(rw, 'Regional') || ''), String(g(rw, 'Ciudad') || ''), pdv0, String(g(rw, 'Red') || g(rw, 'Cadena') || ''), e0, s0, sy];
+      var kd = fecha + '|' + emp0 + '|' + pdv0 + '|' + e0 + '|' + s0; if (vistoD[kd]) continue; vistoD[kd] = 1; dias.push(fila);
+    }
     var grupos = {}, total = 0;
     for (var r = 1; r < aoa.length; r++) {
       var row = aoa[r]; if (!row) continue;
@@ -949,7 +974,7 @@ var Parse = (function () {
       .sort(function (a, b) { return b.ent - a.ent; });
     var cerradas = Object.keys(grupos).map(function (k) { return grupos[k]; }).filter(function (x) { return x.cerrado && x.ymd && x.pdv; })
       .map(function (x) { return { ymd: x.ymd, emp: x.emp, cad: x.cad, pdv: x.pdv, hora: x.hora, ciudad: x.ciudad }; });
-    return { tipo: 'CHECKIN', enLocal: enLocal, cerradas: cerradas, asesores: Object.keys(ultimo).length, visitas: total, rows: [], hasta: 0, desde: 0, skus: 0 };
+    return { tipo: 'CHECKIN', dias: dias, enLocal: enLocal, cerradas: cerradas, asesores: Object.keys(ultimo).length, visitas: total, rows: [], hasta: 0, desde: 0, skus: 0 };
   }
   return { subDe: subDe, normEcm: normEcm, tipoPorEncabezado: tipoPorEncabezado, parseEcm: parseEcm, parseCheckin: parseCheckin, aplicarRango: aplicarRango, detectar: detectar, parseMensual: parseMensual, parsePromo: parsePromo, normSku: normSku, toYmd: toYmd };
 })();
@@ -1349,8 +1374,8 @@ var AUD = { req: 0, data: null, key: '', modo: 'moda', sub: '', error: '', carga
 function setTab(t) {
   S.tab = t;
   document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); });
-  ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'locales', 'cargas', 'cond'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
-  $('#filters').hidden = (t === 'cargas' || t === 'cond' || t === 'skus' || t === 'ase' || t === 'locales');
+  ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'ing', 'locales', 'cargas', 'cond'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
+  $('#filters').hidden = (t === 'cargas' || t === 'cond' || t === 'ing' || t === 'skus' || t === 'ase' || t === 'locales');
   closePop();
   if (t === 'ase') renderAse();
   if (t === 'skus' && !SK.data && !SK.cargando) loadSkus();
@@ -3705,6 +3730,12 @@ function aplicarCheckin(p) {
   }
   guarda();
   guardaDb();  /* el check-in queda en la base: se reemplaza en cada carga */
+  if (p.dias && p.dias.length) {
+    api('saveCheckinDias', JSON.stringify(p.dias)).then(function (r) {
+      if (r && r.ok) { toast('Historial de check-in: ' + r.nuevos + ' días nuevos, ' + r.actualizados + ' actualizados.'); ING.raw = null; ING.ed = null; if (S.tab === 'ing') renderIng(); }
+      else toast('No pude guardar el historial por día: ' + (r && r.error));
+    }).catch(function (e) { toast('No pude guardar el historial por día: ' + e.message); });
+  }
   if (S.tab === 'ase') renderAse();
   if (S.tab === 'cargas') renderCgKp();
   if (!visitas.length) { S.checkin.guardando = false; return; }
@@ -4270,6 +4301,445 @@ function renderCond() {
       h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' }, add, rest)));
 }
 
+/* ---------- Ingreso y jornada: ingreso tardío (límite 09:00) y eficiencia de jornada del equipo ECM, a partir del informe de check-in cargado ---------- */
+var ING_LIM = 540, ING_KEY = 'precios.ing';
+var ING_C = { navy: '#0F1B3D', blue: '#0E86D4', deep: '#1B56A6', yel: '#FFDD00', yelD: '#B89B00', mut: '#5C6883', line: '#E3E8F1' };
+var ING_VERDE = 10, ING_AMBAR = 25;   // % de jornadas tardías: hasta 10 = bien, hasta 25 = atención, más = mejorar (referencia)
+var ING = { raw: null, ed: null, edKey: '', cargando: false, err: '', registrado: '', reg: '', dia: '', mos: '', usr: 'ecec, nuevo', tab: 'ecm', q: '' };
+try { var ing0 = JSON.parse(localStorage.getItem(ING_KEY) || 'null'); if (ing0 && typeof ing0.usr === 'string') ING.usr = ing0.usr; } catch (e) { /* ignorar */ }
+var SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, at, txt) { var e = document.createElementNS(SVGNS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); if (txt != null) e.textContent = txt; return e; }
+function iEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function iHm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+function iFd(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', ''); }
+function iFdl(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, ''); }
+function iMean(a) { return a.length ? Math.round(a.reduce(function (s, x) { return s + x; }, 0) / a.length) : null; }
+function iNf(v) { return v == null ? '—' : String(v); }
+function iTit(t) { return String(t).toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }); }
+/** Nombre legible del usuario de Involves (ECECM001 -> nombre de la plantilla de asesores, si está cargada). */
+function iNombre(e) {
+  var k = String(e).toUpperCase(), m = k.match(/^EC(ECM\d+)$/); if (m) k = m[1];
+  var x = S.ecm && S.ecm[k]; if (!x || !x.nombre) return String(e);
+  return iTit(String(x.nombre).trim().split(/\s+/).slice(0, 3).join(' '));
+}
+function iCorto(e, n) { var t = iNombre(e); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+function ingCargar(forzar) {
+  if (ING.cargando || (ING.raw && !forzar)) return;
+  ING.cargando = true; ING.err = '';
+  api('getCheckinDias').then(function (r) {
+    ING.cargando = false;
+    if (!r || !r.ok) { ING.err = (r && r.error) || 'No pude leer el check-in guardado.'; ING.raw = []; }
+    else { ING.raw = r.filas.map(function (a) { return { f: a[0], e: a[1], reg: a[2], ciu: a[3], pdv: a[4], red: a[5], ent: a[6], sal: a[7], sys: a[8] }; }); ING.registrado = r.registrado || ''; }
+    ING.ed = null; if (S.tab === 'ing') renderIng();
+  }).catch(function (e) { ING.cargando = false; ING.err = e.message || String(e); ING.raw = []; if (S.tab === 'ing') renderIng(); });
+}
+/* ---- modelo (una fila por ECM y día) ---- */
+function ingBuild() {
+  var terms = ING.usr.split(',').map(function (t) { return t.trim().toLowerCase(); }).filter(Boolean), m = {}, orden = [];
+  ING.raw.forEach(function (r) {
+    if (terms.length && !terms.some(function (t) { return r.e.toLowerCase().indexOf(t) >= 0; })) return;
+    var k = r.f + '|' + r.e, d = m[k];
+    if (!d) { d = m[k] = { fecha: r.f, empleado: r.e, region: r.reg, ciudad: r.ciu, pdvs: {}, pn: [] }; orden.push(k); }
+    var p = d.pdvs[r.pdv]; if (!p) { p = d.pdvs[r.pdv] = { ivs: [], red: r.red || '' }; d.pn.push(r.pdv); }
+    if (r.ent != null) p.ivs.push([r.ent, r.sal, r.sys]);
+  });
+  var out = [];
+  orden.forEach(function (k) {
+    var d = m[k], all = [], valid = [], cierre = false, conChk = 0, validPdv = 0;
+    d.pn.forEach(function (nom) {
+      var p = d.pdvs[nom]; if (p.ivs.length) conChk++;
+      var vp = false;
+      p.ivs.forEach(function (iv) {
+        var e = iv[0], s = iv[1], sy = iv[2]; all.push(e);
+        var bad = sy || s == null || s < e || Math.floor(s / 60) === 1439;
+        if (sy || (s != null && Math.floor(s / 60) === 1439)) cierre = true;
+        if (!bad) { valid.push([e, s]); vp = true; }
+      });
+      if (vp) validPdv++;
+    });
+    var row = { fecha: d.fecha, empleado: d.empleado, region: d.region, ciudad: d.ciudad, visitas: d.pn.length, con: conChk, sin: d.pn.length - conChk,
+      ingreso_min: null, ingreso: null, atraso: null, estado: 'Sin check-in', salida: null, jornada: null, pdv: null, entre: null, ef: null, nota: '', bloques: [], ent_s: 0 };
+    if (all.length) {
+      var ent = Math.min.apply(null, all); row.ingreso_min = Math.floor(ent / 60); row.ingreso = iHm(row.ingreso_min);
+      row.atraso = Math.max(0, row.ingreso_min - ING_LIM); row.estado = row.ingreso_min > ING_LIM ? 'Tardío' : 'A tiempo'; row.ent_s = ent;
+      valid.sort(function (a, b) { return a[0] - b[0]; });
+      var bl = []; valid.forEach(function (v) { var l = bl[bl.length - 1]; if (l && v[0] <= l[1]) l[1] = Math.max(l[1], v[1]); else bl.push([v[0], v[1]]); });
+      row.bloques = bl;
+      var pdvS = bl.reduce(function (a, b) { return a + (b[1] - b[0]); }, 0);
+      var last = valid.length ? Math.max.apply(null, valid.map(function (v) { return v[1]; })) : null, jor = last != null ? last - ent : null;
+      if (cierre) row.nota = 'Check-out cerrado por el sistema a las 23:59: jornada y eficiencia no calculables';
+      else if (validPdv < 2 || !jor || jor <= 0) row.nota = 'Menos de 2 PDV con check-in y check-out: eficiencia no calculable';
+      else { row.salida = iHm(Math.floor(last / 60)); row.jornada = Math.round(jor / 60); row.pdv = Math.round(pdvS / 60); row.entre = Math.max(0, row.jornada - row.pdv); row.ef = Math.min(100, Math.round(100 * pdvS / jor)); }
+    } else row.nota = 'No registró ningún check-in';
+    row.pdvList = d.pn.map(function (nom) {
+      var p = d.pdvs[nom];
+      var v = p.ivs.filter(function (x) { return !(x[2] || x[1] == null || x[1] < x[0] || Math.floor(x[1] / 60) === 1439); }).sort(function (a, b) { return a[0] - b[0]; });
+      var bl = []; v.forEach(function (x) { var l = bl[bl.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else bl.push([x[0], x[1]]); });
+      var min = bl.reduce(function (a, b) { return a + (b[1] - b[0]); }, 0);
+      var en = p.ivs.length ? Math.min.apply(null, p.ivs.map(function (x) { return x[0]; })) : null, sa = v.length ? Math.max.apply(null, v.map(function (x) { return x[1]; })) : null;
+      var t = function (s) { return s == null ? null : iHm(Math.floor(s / 60)); };
+      var nota = !p.ivs.length ? 'Sin check-in' : p.ivs.some(function (x) { return x[2] || (x[1] != null && Math.floor(x[1] / 60) === 1439); }) ? 'Check-out cerrado por el sistema (23:59)' : !v.length ? 'Sin check-out válido' : '';
+      return { pdv: nom, red: p.red, ent: t(en), sal: t(sa), min: v.length ? Math.round(min / 60) : null, nota: nota };
+    }).sort(function (a, b) { return (a.ent || '99').localeCompare(b.ent || '99'); });
+    out.push(row);
+  });
+  return out;
+}
+function ingView() {
+  var key = ING.usr + '|' + ING.raw.length;
+  if (!ING.ed || ING.edKey !== key) { ING.ed = ingBuild(); ING.edKey = key; }
+  var all = ING.ed, regs = [], seen = {};
+  all.forEach(function (r) { if (!seen[r.region]) { seen[r.region] = 1; regs.push(r.region); } }); regs.sort();
+  var base = all.filter(function (r) { return !ING.reg || r.region === ING.reg; }), ds = {};
+  base.forEach(function (r) { ds[r.fecha] = 1; });
+  var days = Object.keys(ds).sort();
+  if (ING.dia && days.indexOf(ING.dia) < 0) ING.dia = '';
+  return { all: all, regs: regs, base: base, days: days, sel: base.filter(function (r) { return !ING.dia || r.fecha === ING.dia; }) };
+}
+function ingKpi(rows) {
+  var con = rows.filter(function (r) { return r.ingreso_min != null; }), tard = con.filter(function (r) { return r.estado === 'Tardío'; }), ef = rows.filter(function (r) { return r.ef != null; });
+  var peor = tard.reduce(function (m, r) { return (!m || r.atraso > m.atraso) ? r : m; }, null);
+  return { total: rows.length, con: con.length, sin: rows.length - con.length, ok: con.length - tard.length, tard: tard.length, pct: con.length ? Math.round(100 * tard.length / con.length) : null,
+    atr: iMean(tard.map(function (r) { return r.atraso; })), peor: peor, ef: iMean(ef.map(function (r) { return r.ef; })), nef: ef.length };
+}
+function ingPorEcm(rows) {
+  var m = {}, ord = [];
+  rows.forEach(function (r) { if (!m[r.empleado]) { m[r.empleado] = []; ord.push(r.empleado); } m[r.empleado].push(r); });
+  return ord.map(function (e) {
+    var a = m[e], con = a.filter(function (r) { return r.ingreso_min != null; }), t = con.filter(function (r) { return r.estado === 'Tardío'; }), ef = a.filter(function (r) { return r.ef != null; });
+    return { empleado: e, nombre: iNombre(e), ciudad: a[0].ciudad, dias: a.length, con: con.length, tard: t.length, pct: con.length ? Math.round(100 * t.length / con.length) : null,
+      atr: iMean(t.map(function (r) { return r.atraso; })), ing: iMean(con.map(function (r) { return r.ingreso_min; })), ef: iMean(ef.map(function (r) { return r.ef; })), sin: a.length - con.length };
+  });
+}
+function ingRank(rows, n) { return ingPorEcm(rows).filter(function (x) { return x.tard > 0; }).sort(function (a, b) { return b.tard - a.tard || b.atr - a.atr; }).slice(0, n || 15); }
+function ingPorDia(V) {
+  var m = {}; V.base.forEach(function (r) { (m[r.fecha] = m[r.fecha] || []).push(r); });
+  return V.days.map(function (d) { var k = ingKpi(m[d]); k.d = d; return k; });
+}
+/* ---- gráficos (SVG propio, sin librerías) ---- */
+function ingSvg(W, H, etiqueta) { return sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': etiqueta, style: 'display:block;width:100%;height:auto', 'font-family': 'Inter,Segoe UI,Arial,sans-serif' }); }
+function ingTx(svg, x, y, t, o) { o = o || {}; var e = sv('text', { x: x, y: y, 'text-anchor': o.a || 'start', 'font-size': o.s || 11.5, 'font-weight': o.w || 400, fill: o.c || ING_C.mut }, t); if (o.dy) e.setAttribute('dy', o.dy); svg.append(e); return e; }
+function ingLin(svg, x1, y1, x2, y2, c, o) { var e = sv('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: c || ING_C.line, 'stroke-width': (o && o.w) || 1 }); if (o && o.d) e.setAttribute('stroke-dasharray', o.d); svg.append(e); }
+function ingRect(svg, x, y, w, h2, fill, o) { o = o || {}; var e = sv('rect', { x: x, y: y, width: Math.max(0, w), height: Math.max(0, h2), fill: fill, rx: o.rx == null ? 2 : o.rx }); if (o.st) e.setAttribute('stroke', o.st); if (o.op != null) e.setAttribute('opacity', o.op); if (o.tip) e.append(sv('title', null, o.tip)); if (o.click) { e.style.cursor = 'pointer'; e.addEventListener('click', o.click); } svg.append(e); return e; }
+function ingEmpty(box, txt) { box.replaceChildren(h('div', { class: 'small muted', style: 'padding:22px;text-align:center' }, txt)); }
+function ingBandas(n, l, r) { var step = (r - l) / n, bw = step * 0.75; return { step: step, bw: bw, x: function (i) { return l + step * i + (step - bw) / 2; } }; }
+function ingTicks(max) { var t = [], paso = Math.max(1, Math.ceil(max / 4)); for (var v = 0; v <= max + paso - 1; v += paso) { t.push(v); if (v >= max) break; } return t; }
+function chartIngDias(box, V) {
+  var rows = ingPorDia(V); if (!rows.length) return ingEmpty(box, 'Sin datos.');
+  var W = Math.max(300, box.clientWidth - 8), H = 250, m = { t: 34, r: 12, b: 34, l: 32 }, mx = Math.max(1, Math.max.apply(null, rows.map(function (r) { return r.con; })));
+  var y = function (v) { return H - m.b - v / mx * (H - m.b - m.t); }, svg = ingSvg(W, H, 'Jornadas por día: a tiempo y tardías'), b = ingBandas(rows.length, m.l, W - m.r);
+  ingTicks(mx).forEach(function (t) { ingLin(svg, m.l, y(t), W - m.r, y(t)); ingTx(svg, m.l - 6, y(t), t, { a: 'end', dy: '.32em' }); });
+  rows.forEach(function (r, i) {
+    var x = b.x(i), op = ING.dia && ING.dia !== r.d ? 0.35 : 1, tip = iFdl(r.d) + ': ' + r.ok + ' a tiempo, ' + r.tard + ' tardías' + (r.pct == null ? '' : ' (' + r.pct + '%)') + '. Clic para ver solo este día.';
+    var alt = function () { ING.dia = ING.dia === r.d ? '' : r.d; renderIng(); };
+    ingRect(svg, x, y(r.ok), b.bw, y(0) - y(r.ok), ING_C.blue, { op: op, tip: tip, click: alt });
+    ingRect(svg, x, y(r.ok + r.tard), b.bw, y(r.ok) - y(r.ok + r.tard), ING_C.yel, { op: op, st: ING_C.yelD, tip: tip, click: alt });
+    if (r.ok > 0 && y(0) - y(r.ok) > 14) ingTx(svg, x + b.bw / 2, y(r.ok / 2), r.ok, { a: 'middle', dy: '.32em', c: '#fff', w: 700 });
+    if (r.tard > 0 && y(r.ok) - y(r.ok + r.tard) > 14) ingTx(svg, x + b.bw / 2, y(r.ok + r.tard / 2), r.tard, { a: 'middle', dy: '.32em', c: ING_C.navy, w: 700 });
+    ingTx(svg, x + b.bw / 2, y(r.con) - 6, r.pct == null ? '' : r.pct + '% tarde', { a: 'middle', c: ING_C.navy, w: 700 });
+    ingTx(svg, x + b.bw / 2, H - m.b + 16, rows.length > 9 ? iFd(r.d).replace(/^\S+\s/, '') : iFd(r.d), { a: 'middle' });
+  });
+  box.replaceChildren(svg);
+}
+function chartIngEf(box, V) {
+  var rows = ingPorDia(V); if (!rows.length) return ingEmpty(box, 'Sin datos.');
+  var W = Math.max(300, box.clientWidth - 8), H = 250, m = { t: 34, r: 12, b: 34, l: 38 }, y = function (v) { return H - m.b - v / 100 * (H - m.b - m.t); }, svg = ingSvg(W, H, 'Eficiencia de jornada promedio por día'), b = ingBandas(rows.length, m.l, W - m.r);
+  [0, 25, 50, 75, 100].forEach(function (t) { ingLin(svg, m.l, y(t), W - m.r, y(t)); ingTx(svg, m.l - 6, y(t), t + '%', { a: 'end', dy: '.32em' }); });
+  rows.forEach(function (r, i) {
+    var x = b.x(i);
+    if (r.ef != null) { ingRect(svg, x, y(r.ef), b.bw, y(0) - y(r.ef), ING_C.deep, { op: ING.dia && ING.dia !== r.d ? 0.35 : 1, tip: iFdl(r.d) + ': ' + r.ef + '% (' + r.nef + ' jornadas calculables)' }); ingTx(svg, x + b.bw / 2, y(r.ef) - 6, r.ef + '%', { a: 'middle', c: ING_C.navy, w: 700 }); }
+    ingTx(svg, x + b.bw / 2, H - m.b + 16, rows.length > 9 ? iFd(r.d).replace(/^\S+\s/, '') : iFd(r.d), { a: 'middle' });
+  });
+  box.replaceChildren(svg);
+}
+function ingBinsHora(V) {
+  var ends = [], bins = {}; for (var e = 450; e <= 1050; e += 30) { ends.push(e); bins[e] = 0; }
+  V.sel.filter(function (r) { return r.ingreso_min != null; }).forEach(function (r) { var k = Math.min(1050, Math.max(450, Math.ceil(r.ingreso_min / 30) * 30)); bins[k]++; });
+  return { ends: ends, bins: bins };
+}
+function chartIngHora(box, V) {
+  if (!V.sel.some(function (r) { return r.ingreso_min != null; })) return ingEmpty(box, 'Sin check-ins para este filtro.');
+  var B = ingBinsHora(V), ends = B.ends, W = Math.max(300, box.clientWidth - 8), H = 250, m = { t: 44, r: 22, b: 32, l: 34 }, mx = Math.max(1, Math.max.apply(null, ends.map(function (e) { return B.bins[e]; })));
+  var y = function (v) { return H - m.b - v / mx * (H - m.b - m.t); }, svg = ingSvg(W, H, 'Distribución de la hora de ingreso'), b = { step: (W - m.r - m.l) / ends.length };
+  b.bw = b.step * 0.86; b.x = function (i) { return m.l + b.step * i + (b.step - b.bw) / 2; };
+  ingTicks(mx).forEach(function (t) { ingLin(svg, m.l, y(t), W - m.r, y(t)); ingTx(svg, m.l - 6, y(t), t, { a: 'end', dy: '.32em' }); });
+  var k = b.step < 18 ? 6 : b.step < 30 ? 3 : b.step < 44 ? 2 : 1;
+  ends.forEach(function (e, i) {
+    var n = B.bins[e], x = b.x(i);
+    ingRect(svg, x, y(n), b.bw, y(0) - y(n), e <= ING_LIM ? ING_C.blue : ING_C.yel, { st: e <= ING_LIM ? null : ING_C.yelD, tip: 'Hasta las ' + iHm(e) + ': ' + n + ' jornadas' });
+    if (n > 0) ingTx(svg, x + b.bw / 2, y(n) - 4, n, { a: 'middle' });
+    if ((e / 30) % k === 0) ingTx(svg, x + b.bw + (b.step - b.bw) / 2, H - m.b + 16, iHm(e), { a: 'middle' });
+  });
+  var xl = b.x(ends.indexOf(ING_LIM)) + b.bw + (b.step - b.bw) / 2;
+  ingLin(svg, xl, 18, xl, H - m.b, ING_C.navy, { d: '4 3', w: 1.5 });
+  ingTx(svg, xl - 5, 12, '◀ A tiempo', { a: 'end' }); ingTx(svg, xl + 5, 12, 'Tarde ▶');
+  box.replaceChildren(svg);
+}
+function chartIngRank(box, V) {
+  var r = ingRank(V.sel, 15); if (!r.length) return ingEmpty(box, 'Ningún ingreso tardío para este filtro.');
+  var W = Math.max(300, box.clientWidth - 8), RH = 28, m = { t: 8, r: W < 520 ? 84 : 190, b: 8, l: W < 520 ? 104 : 175 }, H = m.t + m.b + r.length * RH, mx = Math.max(1, Math.max.apply(null, r.map(function (d) { return d.atr || 0; })));
+  var svg = ingSvg(W, H, 'ECM con más ingresos tardíos');
+  r.forEach(function (d, i) {
+    var y = m.t + i * RH, w = Math.max(4, (d.atr || 0) / mx * (W - m.r - m.l));
+    ingTx(svg, m.l - 8, y + RH / 2, iCorto(d.empleado, W < 520 ? 14 : 24), { a: 'end', dy: '.32em', c: ING_C.navy, w: 600, s: 12.5 }).append(sv('title', null, iNombre(d.empleado) + ' · ' + d.empleado));
+    ingRect(svg, m.l, y + 4, w, RH - 8, ING_C.yel, { st: ING_C.yelD, rx: 3, tip: d.tard + ' de ' + d.con + ' días tardíos · atraso promedio ' + d.atr + ' min' });
+    ingTx(svg, m.l + w + 8, y + RH / 2, W < 520 ? d.tard + '/' + d.con + ' · ' + d.atr + 'm' : d.tard + ' de ' + d.con + ' días · ' + d.atr + ' min', { dy: '.32em', s: 12 });
+  });
+  box.replaceChildren(svg);
+}
+function chartIngGantt(box, V) {
+  var day = ING.dia || V.days[V.days.length - 1], desc = $('#ingGanttSub');
+  if (desc) desc.textContent = day ? 'Día mostrado: ' + iFdl(day) + (ING.dia ? '' : ' (el último; elige un día arriba para cambiarlo)') + '. Cada fila es un ECM ordenado por hora de ingreso; el espacio entre barras es traslado o tiempo sin visita.' : '';
+  var emps = V.base.filter(function (r) { return r.fecha === day && r.ingreso_min != null && (!ING.mos || r.estado === ING.mos); }).sort(function (a, b) { return a.ent_s - b.ent_s; });
+  if (!emps.length) return ingEmpty(box, 'Sin ECM con check-in para este filtro.');
+  var W = Math.max(300, box.clientWidth - 8), RH = 17, top = 30, lo = 420, hi = 1140;
+  emps.forEach(function (r) { lo = Math.min(lo, Math.floor(r.ingreso_min / 60) * 60); r.bloques.forEach(function (b) { hi = Math.max(hi, Math.ceil(b[1] / 3600) * 60); }); });
+  var H = top + emps.length * RH + 24, ml = 150, mr = 14, x = function (v) { return ml + (v - lo) / (hi - lo) * (W - ml - mr); }, svg = ingSvg(W, H, 'Línea de tiempo de la jornada por ECM'), kh = W < 520 ? 3 : 2;
+  for (var hh = Math.ceil(lo / 60) * 60; hh <= hi; hh += kh * 60) { ingLin(svg, x(hh), top - 4, x(hh), H - 22); ingTx(svg, x(hh), top - 10, iHm(hh), { a: 'middle' }); }
+  ingRect(svg, x(lo), top - 4, x(ING_LIM) - x(lo), H - 22 - top + 4, ING_C.blue, { op: 0.07, rx: 0 });
+  ingLin(svg, x(ING_LIM), top - 4, x(ING_LIM), H - 22, ING_C.navy, { d: '4 3', w: 1.5 }); ingTx(svg, x(ING_LIM), H - 8, '09:00', { a: 'middle' });
+  emps.forEach(function (r, i) {
+    var y0 = top + i * RH, ym = y0 + RH / 2, t = r.estado === 'Tardío';
+    var tip = iNombre(r.empleado) + ' · ' + r.ciudad + '\nIngreso ' + r.ingreso + (r.atraso > 0 ? ' (' + r.atraso + ' min tarde)' : ' (a tiempo)') + '\n' + (r.jornada != null ? 'Jornada ' + r.jornada + ' min · en PDV ' + r.pdv + ' min · eficiencia ' + r.ef + '%' : r.nota) + '\n' + r.con + ' de ' + r.visitas + ' PDV con check-in';
+    if (i % 2) ingRect(svg, 0, y0, W, RH, ING_C.navy, { op: 0.03, rx: 0 });
+    var lb = ingTx(svg, ml - 6, ym, iCorto(r.empleado, 22), { a: 'end', dy: '.32em', c: ING_C.navy, w: t ? 700 : 400 }); lb.append(sv('title', null, tip));
+    if (r.jornada != null) ingLin(svg, x(r.ingreso_min), ym, x(r.ingreso_min + r.jornada), ym, '#C9D3E3', { w: 2 });
+    r.bloques.forEach(function (b) { ingRect(svg, x(b[0] / 60), y0 + 3, Math.max(2, x(b[1] / 60) - x(b[0] / 60)), RH - 6, ING_C.deep, { tip: tip }); });
+    var c = sv('circle', { cx: x(r.ingreso_min), cy: ym, r: 4.5, fill: t ? ING_C.yel : ING_C.blue, stroke: t ? ING_C.yelD : '#fff', 'stroke-width': 1.2 }); c.append(sv('title', null, tip)); svg.append(c);
+  });
+  box.replaceChildren(svg);
+}
+/* ---- exportaciones ---- */
+function ingRango(V) { var d = V.days; return d.length ? (d.length > 1 ? d[0] + '_' + d[d.length - 1] : d[0]) : 'sin-datos'; }
+function ingFilasDet(rows) { return rows.map(function (r) { return [r.fecha, iNombre(r.empleado), r.empleado, r.ciudad, r.ingreso, r.atraso, r.estado, r.salida, r.jornada, r.pdv, r.ef, r.con, r.sin, r.nota]; }); }
+var ING_H_DET = ['Día', 'Nombre', 'Usuario', 'Ciudad', 'Ingreso', 'Atraso (min)', 'Estado', 'Salida', 'Jornada (min)', 'En PDV (min)', 'Eficiencia (%)', 'PDV con check-in', 'PDV sin check-in', 'Observación'];
+function ingFilasEcm(rows) { return ingPorEcm(rows).sort(function (a, b) { return b.tard - a.tard || (b.atr || 0) - (a.atr || 0); }).map(function (r) { return [r.nombre, r.empleado, r.ciudad, r.con, r.tard, r.pct, r.atr, r.ing == null ? null : iHm(r.ing), r.ef, r.sin]; }); }
+var ING_H_ECM = ['Nombre', 'Usuario', 'Ciudad', 'Días con check-in', 'Días tardíos', '% días tardíos', 'Atraso prom. (min)', 'Ingreso prom.', 'Eficiencia prom. (%)', 'Días sin check-in'];
+function ingHoja(nombre, cab, filas) { return { name: nombre, rows: [H(cab)].concat(filas.length ? filas : [['Sin datos']]), widths: cab.map(function (c) { return Math.max(12, Math.min(40, c.length + 4)); }), freeze: 1 }; }
+function ingFilasPdv(rows) {
+  var o = []; rows.slice().sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || a.empleado.localeCompare(b.empleado); }).forEach(function (r) { r.pdvList.forEach(function (p) { o.push([r.fecha, iNombre(r.empleado), r.empleado, r.region, r.ciudad, p.pdv, p.red, p.ent, p.sal, p.min, p.nota, r.ingreso, r.estado]); }); });
+  return o;
+}
+var ING_H_PDV = ['Día', 'Nombre', 'Usuario', 'Región', 'Ciudad', 'PDV', 'Red', 'Entrada', 'Salida', 'Minutos en PDV', 'Observación', 'Ingreso del ECM en el día', 'Estado del ingreso'];
+function ingExcelTodo() {
+  var V = ingView(), sh = [
+    ingHoja('Por día', ['Día', 'Jornadas con check-in', 'A tiempo', 'Tardías', '% tardías', 'Atraso prom. (min)', 'Eficiencia prom. (%)', 'Sin check-in'], ingPorDia(V).map(function (k) { return [k.d, k.con, k.ok, k.tard, k.pct, k.atr, k.ef, k.sin]; })),
+    ingHoja('Resumen por ECM', ING_H_ECM, ingFilasEcm(V.sel)),
+    ingHoja('Detalle por día', ING_H_DET, ingFilasDet(V.sel.slice().sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || a.empleado.localeCompare(b.empleado); }))),
+    ingHoja('Día-ECM-PDV', ING_H_PDV, ingFilasPdv(V.sel))];
+  Exp.save(Exp.xlsx(sh), 'ingreso_y_jornada_' + ingRango(V) + '.xlsx');
+}
+/* ---- tarjeta e imagen para WhatsApp ---- */
+function ingTarjetaSvg(V) {
+  var k = ingKpi(V.sel), W = 1080, H = 1350, F = 'font-family="Segoe UI,Arial,sans-serif"', N = ING_C.navy, B = ING_C.blue, Y = ING_C.yel, YD = ING_C.yelD, M = ING_C.mut;
+  var ds = {}; V.sel.forEach(function (r) { ds[r.fecha] = 1; }); var days = Object.keys(ds).sort();
+  var rango = days.length ? (days.length > 1 ? iFdl(days[0]) + ' – ' + iFdl(days[days.length - 1]) : iFdl(days[0])) : 'Sin datos';
+  var by = {}; V.sel.forEach(function (r) { (by[r.fecha] = by[r.fecha] || []).push(r); });
+  var bars = days.map(function (d) { var q = ingKpi(by[d]); q.d = d; return q; });
+  var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/>';
+  s += '<text x="56" y="100" ' + F + ' font-size="48" font-weight="700" fill="' + N + '">SGF Global</text><text x="' + (W - 56) + '" y="92" text-anchor="end" ' + F + ' font-size="26" fill="' + M + '">Control de ingreso · Equipo ECM</text>';
+  s += '<rect x="0" y="176" width="' + W + '" height="10" fill="' + N + '"/><rect x="' + W * .45 + '" y="176" width="' + W * .35 + '" height="10" fill="' + B + '"/><rect x="' + W * .8 + '" y="176" width="' + W * .2 + '" height="10" fill="' + Y + '"/>';
+  s += '<text x="56" y="262" ' + F + ' font-size="54" font-weight="700" fill="' + N + '">Ingreso tardío del equipo</text><text x="56" y="308" ' + F + ' font-size="28" fill="' + M + '">' + iEsc(rango) + ' · límite de ingreso 09:00</text>';
+  s += '<rect x="56" y="340" width="' + (W - 112) + '" height="230" rx="22" fill="#F3F6FB"/><rect x="56" y="340" width="12" height="230" rx="6" fill="' + Y + '"/>';
+  s += '<text x="100" y="480" ' + F + ' font-size="150" font-weight="700" fill="' + N + '">' + (k.pct == null ? '—' : k.pct + '%') + '</text><text x="100" y="524" ' + F + ' font-size="28" fill="' + N + '">ingresó después de las 09:00</text><text x="100" y="558" ' + F + ' font-size="24" fill="' + M + '">' + k.tard + ' de ' + k.con + ' jornadas con check-in</text>';
+  s += '<text x="' + (W - 100) + '" y="425" text-anchor="end" ' + F + ' font-size="26" fill="' + M + '">Atraso promedio</text><text x="' + (W - 100) + '" y="470" text-anchor="end" ' + F + ' font-size="46" font-weight="700" fill="' + N + '">' + (k.atr == null ? '—' : k.atr + ' min') + '</text>';
+  s += '<text x="' + (W - 100) + '" y="515" text-anchor="end" ' + F + ' font-size="26" fill="' + M + '">Eficiencia de jornada</text><text x="' + (W - 100) + '" y="560" text-anchor="end" ' + F + ' font-size="46" font-weight="700" fill="' + N + '">' + (k.ef == null ? '—' : k.ef + '%') + '</text>';
+  var cx = 56, cy = 640, cw = W - 112, ch = 280;
+  s += '<text x="56" y="' + cy + '" ' + F + ' font-size="30" font-weight="700" fill="' + N + '">ECM por día</text>';
+  s += '<rect x="300" y="' + (cy - 22) + '" width="16" height="16" rx="8" fill="' + B + '"/><text x="324" y="' + (cy - 8) + '" ' + F + ' font-size="22" fill="' + M + '">A tiempo</text><rect x="450" y="' + (cy - 22) + '" width="16" height="16" rx="8" fill="' + Y + '" stroke="' + YD + '"/><text x="474" y="' + (cy - 8) + '" ' + F + ' font-size="22" fill="' + M + '">Después de las 09:00</text>';
+  if (bars.length) {
+    var mx = Math.max(1, Math.max.apply(null, bars.map(function (b) { return b.con; }))), bwid = Math.min(110, cw / bars.length * .6), gap = cw / bars.length, base = cy + ch;
+    bars.forEach(function (b, i) {
+      var x = cx + gap * i + (gap - bwid) / 2, hOk = b.ok / mx * (ch - 70), hT = b.tard / mx * (ch - 70);
+      s += '<rect x="' + x + '" y="' + (base - hOk) + '" width="' + bwid + '" height="' + hOk + '" rx="4" fill="' + B + '"/><rect x="' + x + '" y="' + (base - hOk - hT) + '" width="' + bwid + '" height="' + hT + '" rx="4" fill="' + Y + '" stroke="' + YD + '"/>';
+      if (hOk > 30) s += '<text x="' + (x + bwid / 2) + '" y="' + (base - hOk / 2 + 9) + '" text-anchor="middle" ' + F + ' font-size="26" font-weight="700" fill="#fff">' + b.ok + '</text>';
+      if (hT > 30) s += '<text x="' + (x + bwid / 2) + '" y="' + (base - hOk - hT / 2 + 9) + '" text-anchor="middle" ' + F + ' font-size="26" font-weight="700" fill="' + N + '">' + b.tard + '</text>';
+      s += '<text x="' + (x + bwid / 2) + '" y="' + (base - hOk - hT - 12) + '" text-anchor="middle" ' + F + ' font-size="26" font-weight="700" fill="' + N + '">' + (b.pct == null ? '' : b.pct + '%') + '</text><text x="' + (x + bwid / 2) + '" y="' + (base + 34) + '" text-anchor="middle" ' + F + ' font-size="24" fill="' + M + '">' + iEsc(iFd(b.d)) + '</text>';
+    });
+    s += '<line x1="' + cx + '" x2="' + (cx + cw) + '" y1="' + base + '" y2="' + base + '" stroke="#DCE3EE" stroke-width="2"/>';
+  }
+  var top = ingRank(V.sel, 5), ry = 1010;
+  s += '<text x="56" y="' + ry + '" ' + F + ' font-size="30" font-weight="700" fill="' + N + '">ECM con más ingresos tardíos</text>';
+  top.forEach(function (t, i) {
+    var y = ry + 24 + i * 42, w = Math.max(10, t.tard / Math.max(1, top[0].tard) * 380);
+    s += '<text x="56" y="' + (y + 30) + '" ' + F + ' font-size="26" font-weight="700" fill="' + N + '">' + iEsc(iCorto(t.empleado, 16)) + '</text><rect x="290" y="' + (y + 6) + '" width="' + w + '" height="30" rx="6" fill="' + Y + '" stroke="' + YD + '"/><text x="' + (290 + w + 14) + '" y="' + (y + 30) + '" ' + F + ' font-size="24" fill="' + M + '">' + t.tard + ' de ' + t.con + ' días · ' + t.atr + ' min prom.</text>';
+  });
+  if (!top.length) s += '<text x="56" y="' + (ry + 60) + '" ' + F + ' font-size="26" fill="' + M + '">Ningún ingreso tardío en este periodo.</text>';
+  return s + '<rect x="0" y="' + (H - 70) + '" width="' + W + '" height="70" fill="' + N + '"/><text x="56" y="' + (H - 26) + '" ' + F + ' font-size="24" fill="#fff">SGF Global · Fuente: Involves, informe de check-in</text></svg>';
+}
+function ingSvgPng(svg, W, H) {
+  return new Promise(function (res, rej) {
+    var img = new Image();
+    img.onload = function () { var c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(function (b) { b ? res(b) : rej(new Error('El navegador no pudo crear la imagen.')); }, 'image/png'); };
+    img.onerror = function () { rej(new Error('No pude dibujar la imagen.')); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function ingTexto(V) {
+  var k = ingKpi(V.sel), ds = {}; V.sel.forEach(function (r) { ds[r.fecha] = 1; }); var days = Object.keys(ds).sort();
+  var rango = days.length ? (days.length > 1 ? iFdl(days[0]) + ' a ' + iFdl(days[days.length - 1]) : iFdl(days[0])) : '';
+  var L = ['*Ingreso tardío del equipo ECM* | ' + rango, ''];
+  L.push('• ' + k.tard + ' de ' + k.con + ' jornadas (' + (k.pct == null ? 0 : k.pct) + '%) ingresaron después de las 09:00');
+  if (k.atr != null) L.push('• Atraso promedio de los tardíos: ' + k.atr + ' min');
+  if (k.ef != null) L.push('• Eficiencia de jornada: ' + k.ef + '% del tiempo dentro de un PDV');
+  if (k.sin) L.push('• Sin ningún check-in: ' + k.sin + ' ECM-día');
+  var r = ingRank(V.sel, 5);
+  if (r.length) { L.push('', '*Más ingresos tardíos*'); r.forEach(function (x, i) { L.push((i + 1) + '. ' + iNombre(x.empleado) + ': ' + x.tard + ' de ' + x.con + ' días, ' + x.atr + ' min en promedio'); }); }
+  return L.join('\n');
+}
+/* ---- pantalla ---- */
+function ingTools(excelFn, imgEl, nombre) {
+  var d = h('div', { class: 'ing-tools', 'data-noexport': '1' });
+  if (excelFn) d.append(h('button', { class: 'btn sm', type: 'button', title: 'Descargar los datos en Excel', onclick: function () { try { var sh = excelFn(); Exp.save(Exp.xlsx(sh), 'ingreso_' + slug(nombre) + '_' + ingRango(ingView()) + '.xlsx'); } catch (e) { toast('No pude generar el Excel: ' + e.message); } } }, 'Excel'));
+  d.append(h('button', { class: 'btn sm', type: 'button', title: 'Copiar esta sección como imagen', onclick: function (e) {
+    var b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Generando…';
+    copiarImagen(Exp.png(imgEl(), { titulo: nombre + ' · ' + ingRango(ingView()).replace('_', ' a '), quitar: ['.ing-tools'] }), 'ingreso_' + slug(nombre) + '.png').then(function (ok) { b.disabled = false; b.textContent = ok ? '¡Copiada!' : t; setTimeout(function () { b.textContent = t; }, 1400); }, function (er) { b.disabled = false; b.textContent = t; toast('No pude generar la imagen: ' + er.message); });
+  } }, 'Imagen'));
+  return d;
+}
+function ingTarjeta(titulo, ayuda, cuerpo, excelFn, extra) {
+  var c = h('div', { class: 'card ing-c', style: 'padding:var(--s4);min-width:0' });
+  c.append(h('div', { class: 'ing-h' }, h('div', null, h('h3', { style: 'margin:0;font-size:16px;color:var(--navy)' }, titulo), ayuda ? h('p', Object.assign({ class: 'small muted', style: 'margin:2px 0 0;max-width:70ch' }, extra || {}), ayuda) : null), ingTools(excelFn, function () { return c; }, titulo)), cuerpo);
+  return c;
+}
+function ingSelect(id, etiqueta, opts, val, fn) {
+  var s = h('select', { id: id }, opts.map(function (o) { return h('option', { value: o[0], selected: String(o[0]) === String(val) ? true : null }, o[1]); }));
+  s.addEventListener('change', function () { fn(s.value); });
+  return h('label', { class: 'ing-f' }, h('span', null, etiqueta), s);
+}
+function ingEstadoPill(e) { return h('span', { class: 'ing-pill ' + (e === 'Tardío' ? 'l' : e === 'A tiempo' ? 'o' : 's') }, e); }
+function ingEfCelda(td, v) { td.textContent = iNf(v); if (v != null) td.append(h('span', { class: 'ing-ef' }, h('i', { style: 'width:' + v + '%' }))); }
+function renderIng() {
+  var box = $('#ingBox'); if (!box) return; box.replaceChildren();
+  if (!ING.raw) { ingCargar(); box.append(h('div', { class: 'card', style: 'padding:var(--s5);text-align:center' }, h('div', { class: 'skel', style: 'width:60%;margin:0 auto 10px' }), h('div', { class: 'small muted' }, 'Leyendo el check-in guardado…'))); return; }
+  if (!ING.raw.length) {
+    box.append(h('div', { class: 'card', style: 'padding:var(--s5);display:grid;gap:10px;max-width:760px' },
+      h('h3', { style: 'margin:0;color:var(--navy)' }, ING.err ? 'No pude leer los datos' : 'Todavía no hay check-ins por día'),
+      h('p', { style: 'margin:0' }, ING.err ? ING.err : 'Aquí verás a qué hora ingresa cada ECM y cuánto de su jornada pasa dentro de un punto de venta. Se llena solo cuando cargas el informe de check-in de Involves, el mismo archivo que ya usas para ver a los asesores en local.'),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { setTab('cargas'); } }, 'Ir a Cargas de datos'), h('button', { class: 'btn', type: 'button', onclick: function () { ING.raw = null; ingCargar(true); renderIng(); } }, 'Volver a leer'))));
+    return;
+  }
+  var V = ingView(), k = ingKpi(V.sel), ds = {}; V.sel.forEach(function (r) { ds[r.fecha] = 1; }); var dias = Object.keys(ds).sort();
+  /* filtros */
+  var usr = h('input', { type: 'text', id: 'ingUsr', value: ING.usr, spellcheck: 'false', placeholder: 'ecec, nuevo', title: 'Solo se cuentan los usuarios cuyo nombre contiene alguno de estos textos (separa con coma). Déjalo vacío para ver a todos.' });
+  usr.addEventListener('change', function () { ING.usr = usr.value; try { localStorage.setItem(ING_KEY, JSON.stringify({ usr: ING.usr })); } catch (e) { /* ignorar */ } renderIng(); });
+  var filtros = h('div', { class: 'card ing-fl' },
+    ingSelect('ingDia', '¿Qué día quieres ver?', [['', 'Todos los días (' + V.days.length + ')']].concat(V.days.slice().reverse().map(function (d) { return [d, iFdl(d)]; })), ING.dia, function (v) { ING.dia = v; renderIng(); }),
+    ingSelect('ingReg', 'Región', [['', 'Todas']].concat(V.regs.map(function (r) { return [r, r]; })), ING.reg, function (v) { ING.reg = v; renderIng(); }),
+    ingSelect('ingMos', 'Mostrar en tablas y línea de tiempo', [['', 'Todos'], ['Tardío', 'Solo tardíos'], ['A tiempo', 'Solo a tiempo'], ['Sin check-in', 'Sin check-in']], ING.mos, function (v) { ING.mos = v; renderIng(); }),
+    h('label', { class: 'ing-f' }, h('span', null, 'Equipo (usuarios que contienen)'), usr),
+    h('div', { class: 'ing-f', style: 'justify-content:flex-end' }, h('span', null, ' '), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
+      h('button', { class: 'btn', type: 'button', onclick: ingExcelTodo }, 'Excel (todo)'),
+      h('button', { class: 'btn', type: 'button', title: 'Volver a leer el check-in guardado', onclick: function () { ING.raw = null; ingCargar(true); renderIng(); } }, 'Actualizar'))));
+  box.append(filtros);
+  if (!k.con) { box.append(h('div', { class: 'card', style: 'padding:var(--s5)' }, 'No hay check-ins para este filtro. Prueba con otra región, otro día o cambia el texto del equipo.')); return; }
+  /* resumen en lenguaje sencillo */
+  var nivel = k.pct <= ING_VERDE ? ['ok', 'Muy bien', 'La gran mayoría ingresa a tiempo.'] : k.pct <= ING_AMBAR ? ['am', 'Atención', 'Una parte del equipo está ingresando tarde.'] : ['ro', 'Hay que mejorar', 'Muchos ECM están ingresando después de las 09:00.'];
+  var rangoTxt = dias.length > 1 ? iFdl(dias[0]) + ' al ' + iFdl(dias[dias.length - 1]) + ' (' + dias.length + ' días)' : iFdl(dias[0]);
+  var resumen = h('div', { class: 'card ing-hero' },
+    h('div', { class: 'ing-sem ' + nivel[0] }, h('b', null, nivel[1]), h('span', null, k.pct + '% de jornadas tardías')),
+    h('div', null,
+      h('p', { class: 'ing-lede' }, h('b', null, k.tard + ' de ' + k.con), ' jornadas con check-in comenzaron después de las 09:00 (', h('b', null, k.pct + '%'), '). ' + nivel[2] + (k.ef != null ? ' Durante la jornada, el equipo pasa en promedio ' : ''), k.ef != null ? h('b', null, k.ef + '%') : null, k.ef != null ? ' del tiempo dentro de un punto de venta.' : ''),
+      h('p', { class: 'small muted', style: 'margin:4px 0 0' }, rangoTxt + ' · ' + new Set(V.sel.map(function (r) { return r.empleado; })).size + ' ECM' + (ING.registrado ? ' · datos guardados el ' + ING.registrado : '') + '. Referencia del semáforo: hasta ' + ING_VERDE + '% bien, hasta ' + ING_AMBAR + '% atención.')));
+  box.append(resumen);
+  var cards = [
+    ['nv', 'Jornadas con check-in', k.con, '', 'Cada ECM en un día cuenta como una jornada (' + k.total + ' en total)'],
+    ['ok', 'Ingresaron a tiempo', k.ok, '', k.con ? Math.round(100 * k.ok / k.con) + '% · a las 09:00 o antes' : ''],
+    ['late', 'Ingresaron tarde', k.tard, '', k.pct + '% · después de las 09:00'],
+    ['nv', 'Atraso promedio', k.atr == null ? '—' : k.atr, 'min', k.peor ? 'Solo de los tardíos. El mayor: ' + k.peor.atraso + ' min (' + iCorto(k.peor.empleado, 18) + ', ' + iFd(k.peor.fecha) + ')' : 'Solo de los tardíos'],
+    ['ok', 'Eficiencia de jornada', k.ef == null ? '—' : k.ef, '%', 'Del tiempo de la jornada, cuánto está dentro de un PDV (' + k.nef + ' jornadas calculables)'],
+    ['nv', 'Sin ningún check-in', k.sin, '', 'ECM con visitas asignadas que no registraron ninguna']];
+  box.append(h('div', { class: 'ing-kp' }, cards.map(function (c) { return h('div', { class: 'card ing-k ' + c[0] }, h('div', { class: 'kl' }, c[1]), h('div', { class: 'kn' }, String(c[2]), c[3] ? h('small', null, ' ' + c[3]) : null), h('div', { class: 'ks' }, c[4])); })));
+  /* gráficos */
+  var bDias = h('div', { class: 'ing-ch' }), bEf = h('div', { class: 'ing-ch' }), bHora = h('div', { class: 'ing-ch' }), bRank = h('div', { class: 'ing-ch' }), bGantt = h('div', { class: 'ing-ch' });
+  var leyDias = h('div', { class: 'ing-leg' }, h('span', null, h('i', { class: 'ing-sw ok' }), 'Ingresó a las 09:00 o antes'), h('span', null, h('i', { class: 'ing-sw late' }), 'Ingresó después de las 09:00'));
+  var porDiaRows = ingPorDia(V);
+  box.append(h('div', { class: 'ing-g2' },
+    ingTarjeta('Ingresos por día', 'Cuántos ECM ingresaron a tiempo y cuántos tarde cada día. Clic en un día para filtrar todo el tablero.', h('div', null, leyDias, bDias), function () { return [ingHoja('Por día', ['Día', 'Jornadas con check-in', 'A tiempo', 'Tardías', '% tardías', 'Atraso prom. (min)', 'Eficiencia prom. (%)', 'Sin check-in'], porDiaRows.map(function (x) { return [x.d, x.con, x.ok, x.tard, x.pct, x.atr, x.ef, x.sin]; }))]; }),
+    ingTarjeta('Eficiencia de jornada por día', 'Tiempo dentro de un PDV ÷ tiempo entre el primer ingreso y la última salida, promedio de los ECM de cada día.', bEf, function () { return [ingHoja('Eficiencia', ['Día', 'Eficiencia prom. (%)', 'Jornadas calculables'], porDiaRows.map(function (x) { return [x.d, x.ef, x.nef]; }))]; })));
+  box.append(ingTarjeta('¿A qué hora ingresan?', 'Primer check-in del día en tramos de 30 minutos. A la izquierda de la línea punteada (09:00) están los que ingresaron a tiempo.', bHora, function () { var B = ingBinsHora(V); return [ingHoja('Hora de ingreso', ['Ingresó hasta las', 'Jornadas', 'Condición'], B.ends.map(function (e) { return [iHm(e), B.bins[e], e <= ING_LIM ? 'A tiempo' : 'Tarde']; }))]; }));
+  box.append(ingTarjeta('ECM con más ingresos tardíos', 'Los 15 primeros según días tardíos. La barra es el atraso promedio en esos días (minutos después de las 09:00).', bRank, function () { return [ingHoja('Ranking', ['Nombre', 'Usuario', 'Ciudad', 'Días tardíos', 'Días con check-in', '% días tardíos', 'Atraso prom. (min)'], ingRank(V.sel, 999).map(function (x) { return [x.nombre, x.empleado, x.ciudad, x.tard, x.con, x.pct, x.atr]; }))]; }));
+  var leyG = h('div', { class: 'ing-leg' }, h('span', null, h('i', { class: 'ing-sw ok' }), 'Ingreso a tiempo'), h('span', null, h('i', { class: 'ing-sw late' }), 'Ingreso tardío'), h('span', null, h('i', { class: 'ing-sw vis' }), 'Tiempo en un PDV'), h('span', null, h('i', { class: 'ing-sw dash' }), 'Límite 09:00'));
+  box.append(ingTarjeta('Línea de tiempo de la jornada', ' ', h('div', null, leyG, bGantt), function () { var dd = ING.dia || V.days[V.days.length - 1]; return [ingHoja('Línea de tiempo', ING_H_DET, ingFilasDet(V.base.filter(function (r) { return r.fecha === dd && r.ingreso_min != null && (!ING.mos || r.estado === ING.mos); }).sort(function (a, b) { return a.ent_s - b.ent_s; })))]; }, { id: 'ingGanttSub' }));
+  /* tabla */
+  box.append(ingTabla(V));
+  /* para WhatsApp */
+  var txt = ingTexto(V), ta = h('textarea', { rows: 9, readonly: true, 'aria-label': 'Texto para WhatsApp', style: 'width:100%;font:13px/1.45 var(--font);padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)' }, txt);
+  var prev = h('div', { class: 'ing-wa-img' }); prev.innerHTML = ingTarjetaSvg(V); var sv0 = prev.firstChild; if (sv0 && sv0.setAttribute) { sv0.setAttribute('style', 'width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px'); }
+  box.append(h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0;font-size:16px;color:var(--navy)' }, 'Para enviar por WhatsApp'), h('p', { class: 'small muted', style: 'margin:2px 0 10px' }, 'Imagen y texto del período y filtros que tienes seleccionados.'),
+    h('div', { class: 'ing-wa' }, prev, h('div', { style: 'display:grid;gap:8px;align-content:start' }, ta, h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+      h('button', { class: 'btn primary', type: 'button', onclick: function (e) { var b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Generando…'; copiarImagen(ingSvgPng(ingTarjetaSvg(V), 1080, 1350), 'ingreso_tardio_whatsapp.png').then(function (ok) { b.disabled = false; b.textContent = ok ? '¡Copiada!' : t; setTimeout(function () { b.textContent = t; }, 1400); }, function (er) { b.disabled = false; b.textContent = t; toast('No pude generar la imagen: ' + er.message); }); } }, 'Copiar imagen'),
+      h('button', { class: 'btn', type: 'button', onclick: function (e) { var b = e.currentTarget; function ok() { b.textContent = '¡Copiado!'; setTimeout(function () { b.textContent = 'Copiar texto'; }, 1400); } if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, function () { ta.select(); document.execCommand('copy'); ok(); }); else { ta.select(); document.execCommand('copy'); ok(); } } }, 'Copiar texto'))))));
+  /* explicación y datos */
+  box.append(h('details', { class: 'card', style: 'padding:var(--s4)' }, h('summary', { style: 'cursor:pointer;font-weight:700;color:var(--navy)' }, 'Cómo se calcula (en palabras simples)'),
+    h('div', { class: 'small', style: 'display:grid;gap:6px;margin-top:8px;max-width:90ch' },
+      h('p', { style: 'margin:0' }, h('b', null, 'Ingreso: '), 'es el primer check-in del día de cada ECM (manual o por GPS). Es tardío si ocurre después de las 09:00; justo a las 09:00 cuenta como a tiempo.'),
+      h('p', { style: 'margin:0' }, h('b', null, 'Jornada: '), 'va del primer check-in a la última salida.'),
+      h('p', { style: 'margin:0' }, h('b', null, 'Eficiencia: '), 'minutos dentro de un punto de venta ÷ minutos de jornada. Si dos registros se traslapan, el tiempo se cuenta una sola vez. Lo que falta para 100% es traslado, esperas o tiempo sin visita.'),
+      h('p', { style: 'margin:0' }, h('b', null, 'No calculable: '), 'los días con un check-out cerrado por el sistema a las 23:59, o con menos de 2 PDV con check-in y check-out, quedan sin jornada ni eficiencia.'),
+      h('p', { style: 'margin:0' }, h('b', null, 'Equipo: '), 'el filtro «ecec, nuevo» deja solo los usuarios cuyo nombre contiene alguno de esos textos. Déjalo vacío para ver a todos.'),
+      h('p', { style: 'margin:8px 0 0' }, h('button', { class: 'btn sm', type: 'button', onclick: function () {
+        if (!window.confirm('¿Borrar todo el historial de check-in por día? Se volverá a llenar cuando cargues el informe otra vez.')) return;
+        api('borrarCheckinDias').then(function (r) { if (!r.ok) throw new Error(r.error); ING.raw = []; ING.ed = null; ING.dia = ''; renderIng(); }).catch(function (e) { toast('No pude borrar: ' + e.message); });
+      } }, 'Borrar historial de check-in')))));
+  /* dibujar gráficos ya con el ancho real */
+  chartIngDias(bDias, V); chartIngEf(bEf, V); chartIngHora(bHora, V); chartIngRank(bRank, V); chartIngGantt(bGantt, V);
+}
+function ingTabla(V) {
+  var porEcm = ING.tab === 'ecm', q = ING.q.trim().toLowerCase();
+  var coincide = function (r) { return !q || (iNombre(r.empleado) + ' ' + r.empleado + ' ' + r.ciudad).toLowerCase().indexOf(q) >= 0; };
+  var heads, rows, fill, nota = '';
+  if (porEcm) {
+    heads = [['ECM'], ['Ciudad'], ['Días con check-in', 'n'], ['Días tardíos', 'n'], ['% días tardíos', 'n'], ['Atraso prom. (min)', 'n'], ['Ingreso prom.', 'n'], ['Eficiencia prom.', 'n'], ['Días sin check-in', 'n']];
+    rows = ingPorEcm(V.sel).filter(function (r) { return coincide({ empleado: r.empleado, ciudad: r.ciudad }) && (!ING.mos || (ING.mos === 'Tardío' ? r.tard > 0 : ING.mos === 'A tiempo' ? r.con - r.tard > 0 : r.sin > 0)); })
+      .sort(function (a, b) { return b.tard - a.tard || (b.atr || 0) - (a.atr || 0) || a.empleado.localeCompare(b.empleado); });
+    fill = function (tr, r) {
+      tr.append(h('td', null, h('b', null, r.nombre), r.nombre !== r.empleado ? h('span', { class: 'small muted' }, ' · ' + r.empleado) : null), h('td', null, r.ciudad), h('td', { class: 'n' }, r.con),
+        h('td', { class: 'n' }, r.tard > 0 ? h('span', { class: 'ing-pill l' }, String(r.tard)) : '0'), h('td', { class: 'n' }, r.pct == null ? '—' : r.pct + '%'), h('td', { class: 'n' }, iNf(r.atr)), h('td', { class: 'n' }, r.ing == null ? '—' : iHm(r.ing)));
+      var te = h('td', { class: 'n' }); ingEfCelda(te, r.ef); tr.append(te, h('td', { class: 'n' }, r.sin));
+      tr.style.cursor = 'pointer'; tr.title = 'Clic para ver el detalle de ' + r.nombre; tr.addEventListener('click', function () { ingDetalle(r.empleado); });
+    };
+  } else {
+    heads = [['Día'], ['ECM'], ['Ciudad'], ['Ingreso', 'n'], ['Atraso (min)', 'n'], ['Estado'], ['Salida', 'n'], ['Jornada (min)', 'n'], ['En PDV (min)', 'n'], ['Eficiencia', 'n'], ['Observación']];
+    rows = V.sel.filter(function (r) { return coincide(r) && (!ING.mos || r.estado === ING.mos); }).sort(function (a, b) { return b.fecha.localeCompare(a.fecha) || b.atraso - a.atraso || a.empleado.localeCompare(b.empleado); });
+    if (rows.length > 1500) { nota = 'Se muestran las primeras 1500 de ' + rows.length + ' filas.'; rows = rows.slice(0, 1500); }
+    fill = function (tr, r) {
+      tr.append(h('td', null, iFd(r.fecha)), h('td', null, h('b', null, iNombre(r.empleado))), h('td', null, r.ciudad), h('td', { class: 'n' }, iNf(r.ingreso)), h('td', { class: 'n' }, r.atraso == null ? '—' : r.atraso), h('td', null, ingEstadoPill(r.estado)),
+        h('td', { class: 'n' }, iNf(r.salida)), h('td', { class: 'n' }, iNf(r.jornada)), h('td', { class: 'n' }, iNf(r.pdv)));
+      var te = h('td', { class: 'n' }); ingEfCelda(te, r.ef); tr.append(te, h('td', { class: 'nota' }, r.nota));
+      tr.style.cursor = 'pointer'; tr.title = 'Clic para ver los puntos de venta de ese día'; tr.addEventListener('click', function () { ingDetalle(r.empleado, r.fecha); });
+    };
+  }
+  var th = h('tr', null, heads.map(function (x) { return h('th', { class: x[1] || null }, x[0]); })), tb = h('tbody');
+  if (!rows.length) tb.append(h('tr', null, h('td', { class: 'small muted', colspan: heads.length, style: 'padding:18px;text-align:center' }, 'Sin filas para este filtro.')));
+  else rows.forEach(function (r) { var tr = h('tr'); fill(tr, r); tb.append(tr); });
+  var tabs = h('div', { class: 'ing-tabs', 'data-noexport': '1' },
+    h('button', { class: 'btn' + (porEcm ? ' primary' : ''), type: 'button', onclick: function () { ING.tab = 'ecm'; renderIng(); } }, 'Resumen por ECM'),
+    h('button', { class: 'btn' + (!porEcm ? ' primary' : ''), type: 'button', onclick: function () { ING.tab = 'dia'; renderIng(); } }, 'Detalle por día'));
+  var bus = h('input', { type: 'search', placeholder: 'Buscar ECM o ciudad…', value: ING.q, 'aria-label': 'Buscar ECM o ciudad', style: 'min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);min-width:220px' });
+  bus.addEventListener('change', function () { ING.q = bus.value; renderIng(); });
+  var cuerpo = h('div', null, h('div', { class: 'ing-bar', 'data-noexport': '1' }, tabs, bus), h('div', { class: 'ing-tw' }, h('table', { class: 'ing-t' }, h('thead', null, th), tb)),
+    h('p', { class: 'small muted', style: 'margin:8px 0 0' }, (porEcm ? 'Resumen de los días seleccionados, ordenado por días tardíos. Clic en un ECM para ver su detalle. ' : 'Una fila por ECM y día. Clic en una fila para ver sus puntos de venta. ') + nota));
+  return ingTarjeta('Detalle', null, cuerpo, function () { return porEcm ? [ingHoja('Resumen por ECM', ING_H_ECM, ingFilasEcm(V.sel))] : [ingHoja('Detalle por día', ING_H_DET, ingFilasDet(rows))]; });
+}
+function ingDetalle(emp, fecha) {
+  closeManual(true);
+  var V = ingView(), filas = V.sel.filter(function (r) { return r.empleado === emp && (!fecha || r.fecha === fecha); }).sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
+  var cuerpo = h('div', { style: 'display:grid;gap:12px' });
+  filas.forEach(function (r) {
+    var t = h('table', { class: 'ing-t' }, h('thead', null, h('tr', null, ['Punto de venta', 'Red', 'Entrada', 'Salida', 'Min. en PDV', 'Observación'].map(function (x, i) { return h('th', { class: i > 1 && i < 5 ? 'n' : null }, x); }))),
+      h('tbody', null, r.pdvList.map(function (p) { return h('tr', null, h('td', null, p.pdv), h('td', null, p.red), h('td', { class: 'n' }, iNf(p.ent)), h('td', { class: 'n' }, iNf(p.sal)), h('td', { class: 'n' }, iNf(p.min)), h('td', { class: 'nota' }, p.nota)); })));
+    cuerpo.append(h('div', null, h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px' }, h('b', null, iFdl(r.fecha)), ingEstadoPill(r.estado),
+      h('span', { class: 'small muted' }, r.ingreso ? 'Ingreso ' + r.ingreso + (r.atraso > 0 ? ' (' + r.atraso + ' min tarde)' : '') : 'Sin check-in'), r.jornada != null ? h('span', { class: 'small muted' }, 'Jornada ' + r.jornada + ' min · en PDV ' + r.pdv + ' min · eficiencia ' + r.ef + '%') : h('span', { class: 'small muted' }, r.nota)), h('div', { class: 'ing-tw' }, t)));
+  });
+  var el = h('div', { class: 'mn', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Detalle de ' + iNombre(emp) },
+    h('div', { class: 'mn-box', style: 'width:min(980px,100%);max-height:92vh;overflow:auto' }, h('h3', null, iNombre(emp)), h('div', { class: 'small muted' }, emp + (filas[0] ? ' · ' + filas[0].ciudad : '')), cuerpo,
+      h('div', { class: 'mn-f' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { closeManual(); } }, 'Cerrar'))));
+  el.addEventListener('mousedown', function (e) { if (e.target === el) closeManual(); });
+  document.body.append(el); MN.el = el;
+}
+(function () { var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (S.tab === 'ing' && ING.raw && ING.raw.length) renderIng(); }, 200); }); })();
+
 /* ---------- Rediseño: encabezado por pestaña, tema claro/oscuro, KPIs de carga, directorio ECM ---------- */
 var HERO = {
   control: ['Control de precios', 'Matriz de precios por SKU y cadena para la fecha elegida, con marcas de cambio, mínimos y máximos.'],
@@ -4280,12 +4750,13 @@ var HERO = {
   skus: ['SKU y marcas', 'Catálogo de productos y la marca asignada a cada uno.'],
   ase: ['Asesores', 'Quién está en el local ahora y el directorio de asesores para llamar o escribir por WhatsApp.'],
   locales: ['Locales', 'Define en qué cadena y subcadena está cada local; al corregirlo se recalcula todo.'],
+  ing: ['Ingreso y jornada', 'A qué hora empieza su día cada ECM y cuánto de la jornada pasa dentro de un punto de venta. Se alimenta del informe de check-in que cargas en Cargas de datos.'],
   cond: ['Condicionales', 'Colores, íconos y símbolos de la web y del Excel, y tus propias reglas (por ejemplo: precio mayor a $50 en rojo).'],
   cargas: ['Cargas de datos', 'Sube precios, plan promocional, plantilla ECM o check-in; el tipo se detecta solo.']
 };
 function pintarHero(t) { var x = HERO[t] || HERO.control; $('#heroT').textContent = x[0]; $('#heroP').textContent = x[1]; }
 (function () {
-  var f = setTab; setTab = function (t) { f(t); pintarHero(t); if (t === 'cargas') renderCgKp(); if (t === 'ase') renderEcm(); if (t === 'locales') cargarLocales(); if (t === 'cond') renderCond(); };
+  var f = setTab; setTab = function (t) { f(t); pintarHero(t); if (t === 'cargas') renderCgKp(); if (t === 'ase') renderEcm(); if (t === 'locales') cargarLocales(); if (t === 'cond') renderCond(); if (t === 'ing') renderIng(); };
   pintarHero('control');
   var MK = 'precios.modo';
   function modo(m) { if (m === 'dark') document.documentElement.setAttribute('data-modo', 'dark'); else document.documentElement.removeAttribute('data-modo'); try { localStorage.setItem(MK, m); } catch (e) { /* ignorar */ } }
