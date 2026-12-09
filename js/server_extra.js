@@ -53,3 +53,23 @@ function deleteVista(nombre) {
     return { ok: true };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
+
+// ---------- Check-in guardado en la base (se reemplaza en cada carga) ----------
+var SH_CHECKIN = 'CHECKIN', HEAD_CHECKIN = ['Clave', 'Datos', 'Usuario', 'Registrado'];
+function saveCheckin(datos) {
+  try {
+    if (typeof datos !== 'string' || datos.length > 3000000) throw new Error('Check-in no válido.');
+    var sh = sheet_(SH_CHECKIN, HEAD_CHECKIN), last = sh.getLastRow();
+    var fila = ['ACTUAL', datos, usuario_(), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')];
+    if (last > 1) sh.getRange(2, 1, 1, 4).setValues([fila]); else sh.getRange(2, 1, 1, 4).setValues([fila]);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function getCheckin() {
+  try {
+    var sh = ss_().getSheetByName(SH_CHECKIN);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, datos: null };
+    var r = sh.getRange(2, 1, 1, 4).getValues()[0];
+    return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}

@@ -3103,7 +3103,27 @@ function deleteVista(nombre) {
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 
-window.PPServer = { deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVistas: getVistas, iniciarCarga: iniciarCarga, resetCompetencia: resetCompetencia, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, subirLote: subirLote };
+// ---------- Check-in guardado en la base (se reemplaza en cada carga) ----------
+var SH_CHECKIN = 'CHECKIN', HEAD_CHECKIN = ['Clave', 'Datos', 'Usuario', 'Registrado'];
+function saveCheckin(datos) {
+  try {
+    if (typeof datos !== 'string' || datos.length > 3000000) throw new Error('Check-in no válido.');
+    var sh = sheet_(SH_CHECKIN, HEAD_CHECKIN), last = sh.getLastRow();
+    var fila = ['ACTUAL', datos, usuario_(), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')];
+    if (last > 1) sh.getRange(2, 1, 1, 4).setValues([fila]); else sh.getRange(2, 1, 1, 4).setValues([fila]);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function getCheckin() {
+  try {
+    var sh = ss_().getSheetByName(SH_CHECKIN);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, datos: null };
+    var r = sh.getRange(2, 1, 1, 4).getValues()[0];
+    return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
+window.PPServer = { deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getCheckin: getCheckin, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVistas: getVistas, iniciarCarga: iniciarCarga, resetCompetencia: resetCompetencia, saveCheckin: saveCheckin, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, subirLote: subirLote };
 })();
 
 </script>
@@ -5983,10 +6003,17 @@ function cargarEcm() {
 }
 function aplicarCheckin(p) {
   var d = new Date();
-  S.checkin = { en: p.enLocal, asesores: p.asesores, hora: pad(d.getHours()) + ':' + pad(d.getMinutes()), blanco: null, blancoErr: '', guardando: true };
+  S.checkin = { en: p.enLocal, asesores: p.asesores, hora: pad(d.getHours()) + ':' + pad(d.getMinutes()), dia: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), blanco: null, blancoErr: '', guardando: true };
   var visitas = (p.cerradas || []).map(function (x) { return { ymd: x.ymd, emp: x.emp, cad: x.cad, pdv: x.pdv, hora: x.hora }; });
-  function guarda() { try { sessionStorage.setItem(CHK_KEY, JSON.stringify(S.checkin)); } catch (e) { /* sin almacenamiento */ } }
+  function guarda() { /* el check-in ya no se guarda en el navegador: vive en la base */ }
+  function guardaDb() {
+    var c = S.checkin; if (!c) return;
+    api('saveCheckin', JSON.stringify({ en: c.en, asesores: c.asesores, hora: c.hora, dia: c.dia })).then(function (r) {
+      if (!r.ok) toast('No pude guardar el check-in en la base: ' + r.error);
+    }).catch(function (e) { toast('No pude guardar el check-in en la base: ' + e.message); });
+  }
   guarda();
+  guardaDb();  /* el check-in queda en la base: se reemplaza en cada carga */
   if (S.tab === 'ase') renderAse();
   if (S.tab === 'cargas') renderCgKp();
   if (!visitas.length) { S.checkin.guardando = false; return; }
@@ -6001,7 +6028,7 @@ function aplicarCheckin(p) {
     if (r.ok && r.nuevas && S.tab === 'aud') { loadAud(); loadVac(); }
   }).catch(function (e) { if (S.checkin) { S.checkin.guardando = false; S.checkin.blancoErr = e.message; guarda(); if (S.tab === 'ase') renderAse(); } });
 }
-try { var chk0 = JSON.parse(sessionStorage.getItem(CHK_KEY) || 'null'); if (chk0 && chk0.en) { S.checkin = chk0; S.checkin.guardando = false; } } catch (e) { /* ignorar */ }
+try { sessionStorage.removeItem(CHK_KEY); } catch (e) { /* limpia copias antiguas del navegador */ }
 /** Teléfono -> solo dígitos con prefijo 593 (Ecuador) para wa.me y tel: */
 function telDigitos(t) {
   var d = String(t || '').replace(/\D/g, '');
@@ -6155,6 +6182,21 @@ function renderAse() {
   $('#aseCargar').addEventListener('click', function () { $('#aseFile').click(); });
 })();
 cargarEcm();
+/** Al entrar: recupera de la base el último check-in cargado (solo si es de hoy; el de otro día ya no dice quién está en el local). */
+function cargarCheckinDb() {
+  return api('getCheckin').then(function (r) {
+    if (!r.ok || !r.datos) return;
+    var c; try { c = JSON.parse(r.datos); } catch (e) { return; }
+    var d = new Date(), hoy = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (!c || !c.en || c.dia !== hoy) return;
+    if (S.checkin && S.checkin.dia === hoy && S.checkin.hora >= c.hora) return;   // lo cargado en esta sesión es igual o más reciente
+    S.checkin = { en: c.en, asesores: c.asesores, hora: c.hora, dia: c.dia, blanco: null, blancoErr: '', guardando: false };
+    if (S.tab === 'ase') renderAse();
+    if (S.tab === 'cargas' && typeof renderCgKp === 'function') renderCgKp();
+    if (typeof renderAll === 'function' && S.tab === 'dash') renderAll();
+  }).catch(function () { /* sin check-in guardado todavía */ });
+}
+cargarCheckinDb();
 
 /* ---------- Ajustes de apariencia (colores y tamaño de letra) ---------- */
 var TEMA_KEY = 'precios.tema';
