@@ -1622,7 +1622,7 @@ function competencia_(matriz, config) {
     });
     g.ks.forEach(addSku);
     var nuevo = cn.some(function (k) { return !enManual[k]; });
-    grupos.push({ id: 'A:' + g.f.key, nombre: 'Formato ' + g.f.label + ' · todas las marcas', tipo: 'A', def: nuevo ? 1 : 0, f: g.ks.map(function (k) { return [k, null]; }) });
+    grupos.push({ id: 'A:' + g.f.key, nombre: 'Formato ' + g.f.label + ' · todas las marcas', tipo: 'A', def: 0, f: g.ks.map(function (k) { return [k, null]; }) });
   });
 
   // 3) referencia de la competencia por grupo y subcadena

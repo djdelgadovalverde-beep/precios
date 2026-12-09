@@ -2313,6 +2313,7 @@ function renderCmpTable() {
   notas.push('Los precios manuales se guardan en la hoja «PRECIOS_MANUALES» con la fecha del último día filtrado, solo rellenan celdas sin relevo y se ven en cualquier selección que incluya ese día.');
   notas.push('Los segmentos salen de la hoja «COMPETENCIA» de la hoja de la base (mismo nombre de grupo = se comparan entre sí); los formatos se arman solos.');
   nt.append(h('p', { class: 'muted small', style: 'margin:0;padding:0 16px 16px' }, notas.join(' ')));
+  renderWa();
 }
 initCmpTools();
 
@@ -2383,7 +2384,7 @@ function waTablaPlan(gs, subs) {
     tb.append(tr);
   });
   wrap.append(tb);
-  var root = h('div', { style: 'display:inline-block;background:#fff;padding:10px' },
+  var root = h('div', { style: 'display:block;width:max-content;background:#fff;padding:10px' },
     h('div', { style: 'display:flex;gap:26px;align-items:flex-start' },
       h('div', null, L.t, L.ley),
       h('div', null, wrap, waLeyenda([['#4CD964', 'precio debajo del plan promocional'], ['#FF4B4B', 'precio encima del plan promocional']]))));
@@ -2411,14 +2412,17 @@ function renderWa() {
   var box = $('#waBox'); if (!box) return; box.replaceChildren();
   var d = S.data;
   if (!d || d.vacio || !d.comp || d.comp.error) { box.append(h('div', { class: 'card' }, h('div', { class: 'empty', style: 'padding:24px' }, h('h3', null, 'Sin datos para esta selección'), h('p', null, 'Elige una fecha con precios y revisa la hoja «COMPETENCIA».')))); return; }
-  var subs = cmpSubs(), gs = d.comp.grupos.filter(function (g) { return g.tipo === 'M' && cmpVisible(g); }), wa = S.wa || { ayer: '', plan: '' };
+  var subs = cmpSubs(), gs = d.comp.grupos.filter(cmpVisible), wa = S.wa || { ayer: '', plan: '' };
   var f1 = waTablaCadena(gs, subs, null, 'PRECIOS DE LA CADENA', true);
-  var img1 = h('div', { style: 'display:inline-block;background:#fff;padding:10px' }, f1.t, f1.ley);
+  var img1 = h('div', { style: 'display:block;width:max-content;background:#fff;padding:10px' }, f1.t, f1.ley);
   var p2 = waTablaPlan(gs, subs);
+  img1.id = 'waImg1'; p2.el.id = 'waImg2';
   box.append(
-    h('div', { class: 'note' }, 'Fecha: ' + d.fechaTxt + '. Las imágenes usan los grupos de la hoja «COMPETENCIA» (sin los formatos automáticos) y las subcadenas visibles en «Competencia»; el texto es el de los insights de esa pestaña. Pega primero la imagen en WhatsApp y luego el texto como pie o mensaje.'),
+    h('div', { class: 'note' }, 'Fecha: ' + d.fechaTxt + '. Las imágenes son iguales a «Competencia»: mismos grupos, subcadenas y filtros (si cambias algo allá, cambia aquí); el texto es el de los insights de esa pestaña. Pega primero la imagen en WhatsApp y luego el texto como pie o mensaje.'),
     waBloque('Imagen 1', 'Precios de la cadena', 'Tabla de CN frente a la competencia + variación de hoy contra ayer', img1, f1.n ? '' : 'No hay SKU en los grupos seleccionados.', wa.ayer, 'whatsapp_cadena'),
     waBloque('Imagen 2', 'Precio vs plan promocional', 'SKU de CN con diferencia contra el plan promocional', p2.el, p2.n ? '' : 'Ningún SKU de CN tiene diferencia contra el plan en esta selección.', wa.plan, 'whatsapp_plan'));
+  var tas = box.querySelectorAll('textarea'); if (tas[0]) tas[0].id = 'waTxt1'; if (tas[1]) tas[1].id = 'waTxt2';
+  box.setAttribute('data-listo', '1');
 }
 
 
