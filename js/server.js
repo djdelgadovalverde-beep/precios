@@ -1047,6 +1047,7 @@ function marcaAuto_(skuKey) {
   var t = String(skuKey).toLowerCase();
   if (/heineken|amstel|biela/.test(t) || /\bsol\b/.test(t)) return 'HNK';
   if (t.indexOf('prima') >= 0) return 'MERC';
+  if (t.indexOf('royal') >= 0) return 'RD';
   return 'CN';
 }
 // Marcas asignadas a mano (hoja MARCAS_SKU): { skuKey: 'CN'|'HNK'|'MERC' }. Se leen una vez por ejecución.
@@ -1522,20 +1523,23 @@ function detalleCelda_(rows, f, skuKey, sub) {
 // =====================================================================
 // COMPETENCIA: SKU de CN (nuestros) contra la competencia del mismo ml, envase y pack
 // =====================================================================
-var COMP_SUBS = ['AKI', 'MAXI', 'TITAN', 'HIPER', 'MICO', 'MINI', 'TIA'];   // columnas de la vista del BI
+var COMP_SUBS = ['AKI', 'MAXI', 'TITAN', 'HIPER', 'MICO', 'MINI', 'TIA', 'CORAL'];   // columnas de la vista del BI
 var HEAD_COMP = ['Orden', 'Grupo', 'SKU'];
 // Segmentos manuales [orden, grupo, sku]: los SKU con el mismo nombre de grupo se comparan entre sí.
 // La marca (CN = nuestro; Heineken, Amstel, Sol, Biela, Prima = competencia) sale sola del nombre del SKU.
 var COMP_DEFAULT = [
-  [1, '330 NR x6 · Estándar', 'AMSTEL 330 NR X6'], [2, '330 NR x6 · Estándar', 'PILSENER 330 NR X6'], [3, '330 NR x6 · Estándar', 'CLUB PLATINO 330 NR X6'],
+  [1, '330 NR x6 · Estándar', 'AMSTEL 330 NR X6'], [2, '330 NR x6 · Estándar', 'PILSENER 330 NR X6'], [3, '330 NR x6 · Estándar', 'CLUB PLATINO 330 NR X6'], [4, '330 NR x6 · Estándar', 'ROYAL 330 LATA X6'],
   [4, '355 lata x6 · Estándar', 'AMSTEL 355 LATA X6'], [5, '355 lata x6 · Estándar', 'PILSENER 355 LATA X6'], [6, '355 lata x6 · Estándar', 'CLUB PLATINO 355 LATA X6'],
-  [7, '330 NR x6 · Premium', 'HEINEKEN 330 NR X6'], [8, '330 NR x6 · Premium', 'CLUB PREMIUM 330 NR X6'],
+  [7, '330 NR x6 · Premium', 'HEINEKEN 330 NR X6'], [8, '330 NR x6 · Premium', 'CLUB PREMIUM 330 NR X6'], [9, '330 NR x6 · Premium', 'ROYAL 330 NR X6'],
   [9, '355 lata x6 · Premium', 'HEINEKEN 355 LATA X6'], [10, '355 lata x6 · Premium', 'CLUB PREMIUM 355 LATA X6'],
   [11, '330 NR x6 · Sol vs Corona', 'SOL 330 NR X6'], [13, '330 NR x6 · Sol vs Corona', 'CORONA 330 NR X6'],
   [14, '355 lata x6 · Biela', 'BIELA LAGER 355 LATA X6'],
-  [15, '269 lata x6', 'CLUB PREMIUM 269 LATA X6'], [16, '269 lata x6', 'CORONA 269 X6'],
-  [17, '269 lata x6', 'HEINEKEN 269 LATA X6'], [18, '269 lata x6', 'AMSTEL 269 LATA X6'],
-  [19, '330 x6 · Cero', 'HEINEKEN CERO 330 X6'], [20, '330 x6 · Cero', 'CORONA CERO 330 NR X6']
+  [15, '269 lata x6', 'CLUB PREMIUM 269 LATA X6'], [16, '269 lata x6', 'CORONA 269 X6'], [17, '269 lata x6', 'PILSENER LIGHT 269 LATA X6'],
+  [18, '269 lata x6', 'PILSENER 269 LATA X6'], [19, '269 lata x6', 'AMSTEL 269 LATA X6'], [20, '269 lata x6', 'HEINEKEN 269 LATA X6'],
+  [21, '330 x6 · Cero', 'HEINEKEN CERO 330 X6'], [22, '330 x6 · Cero', 'CORONA CERO 330 NR X6'],
+  [23, '269 lata x6 · Cero', 'HEINEKEN CERO 269 LATA X6'], [24, '269 lata x6 · Cero', 'CORONA CERO 269 LATA X6'],
+  [26, '250 NR x10 · Royal', 'ROYAL 250 NR X10'], [28, '250 NR x10 · Royal', 'ROYAL 250 8,5 NR X10'],
+  [29, '207 x6 · Coronita', 'CORONITA 207 X6']
 ];
 var ENVASE_POR_ML = { 207: 'NR', 269: 'LATA', 330: 'NR', 355: 'LATA', 473: 'LATA' };   // cuando el nombre no dice LATA ni NR
 
