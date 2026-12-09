@@ -73,3 +73,24 @@ function getCheckin() {
     return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
+
+
+// ---------- Vista compartida (preferencias de la página: réplicas, grupos y columnas visibles, colores, rango). Una sola fila; la leen todos los navegadores y el bot ----------
+var SH_VISTA = 'VISTA', HEAD_VISTA = ['Clave', 'Datos', 'Usuario', 'Registrado'];
+function saveVista(datos) {
+  try {
+    if (typeof datos !== 'string' || datos.length > 200000) throw new Error('Vista no válida.');
+    JSON.parse(datos);
+    var sh = sheet_(SH_VISTA, HEAD_VISTA);
+    sh.getRange(2, 1, 1, 4).setValues([['ACTUAL', datos, usuario_(), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')]]);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function getVista() {
+  try {
+    var sh = ss_().getSheetByName(SH_VISTA);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, datos: null };
+    var r = sh.getRange(2, 1, 1, 4).getValues()[0];
+    return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}

@@ -3133,7 +3133,28 @@ function getCheckin() {
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 
-window.PPServer = { deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getCheckin: getCheckin, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVistas: getVistas, iniciarCarga: iniciarCarga, resetCompetencia: resetCompetencia, saveCheckin: saveCheckin, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, subirLote: subirLote };
+
+// ---------- Vista compartida (preferencias de la página: réplicas, grupos y columnas visibles, colores, rango). Una sola fila; la leen todos los navegadores y el bot ----------
+var SH_VISTA = 'VISTA', HEAD_VISTA = ['Clave', 'Datos', 'Usuario', 'Registrado'];
+function saveVista(datos) {
+  try {
+    if (typeof datos !== 'string' || datos.length > 200000) throw new Error('Vista no válida.');
+    JSON.parse(datos);
+    var sh = sheet_(SH_VISTA, HEAD_VISTA);
+    sh.getRange(2, 1, 1, 4).setValues([['ACTUAL', datos, usuario_(), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')]]);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function getVista() {
+  try {
+    var sh = ss_().getSheetByName(SH_VISTA);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, datos: null };
+    var r = sh.getRange(2, 1, 1, 4).getValues()[0];
+    return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
+window.PPServer = { deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getCheckin: getCheckin, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVista: getVista, getVistas: getVistas, iniciarCarga: iniciarCarga, resetCompetencia: resetCompetencia, saveCheckin: saveCheckin, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, subirLote: subirLote };
 })();
 
 </script>
@@ -3786,8 +3807,40 @@ function loadPrefs() {
     if (p.soloDif != null) S.soloDif = !!p.soloDif;
   } catch (e) { /* el navegador puede bloquear el almacenamiento: la vista simplemente no se recuerda */ }
 }
-function savePrefs() {
-  try { localStorage.setItem(PREF_KEY, JSON.stringify({ hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif })); } catch (e) { /* sin almacenamiento */ }
+function prefsObj() { return { hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif }; }
+function guardarLocal() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefsObj())); } catch (e) { /* sin almacenamiento */ } }
+function savePrefs() { guardarLocal(); pushVista(); }
+/* ---------- Vista compartida en la base: lo que configuras aquí lo ve también el bot y cualquier otro navegador ---------- */
+var vistaT = null;
+function vistaObj() { return { v: 1, prefs: prefsObj(), tema: S.tema || null, rango: S.rango || null }; }
+function pushVista(ya) {
+  if (!S.vistaOk && !ya) return;                      // hasta leer la vista de la base no se sobrescribe nada
+  clearTimeout(vistaT);
+  vistaT = setTimeout(function () {
+    try { window.ppReady.then(function () { return window.ppCall('saveVista', [JSON.stringify(vistaObj())]); }).catch(function () { /* sin conexión: queda en este navegador */ }); } catch (e) { /* ignorar */ }
+  }, ya ? 0 : 800);
+}
+function aplicarVista(p) {
+  if (!p || typeof p !== 'object') return;
+  if (p.prefs) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p.prefs)); } catch (e) { /* ignorar */ } loadPrefs(); }
+  if (p.tema && typeof TEMA_DEF !== 'undefined') { Object.keys(TEMA_DEF).forEach(function (k) { if (p.tema[k] != null) S.tema[k] = p.tema[k]; }); try { localStorage.setItem(TEMA_KEY, JSON.stringify(S.tema)); } catch (e) { /* ignorar */ } if (typeof aplicarTema === 'function') aplicarTema(); }
+  if (p.rango && p.rango.min >= 0 && p.rango.max > p.rango.min) {
+    S.rango = { min: Number(p.rango.min), max: Number(p.rango.max) };
+    try { localStorage.setItem(RANGO_KEY, JSON.stringify(S.rango)); } catch (e) { /* ignorar */ }
+    var a = $('#rMin'), b = $('#rMax'); if (a && b) { a.value = S.rango.min; b.value = S.rango.max; }
+  }
+}
+/** Lee la vista de la base antes del primer dibujo (la primera llamada espera a la base igual que getInit; tope 25 s). Si la base aún no tiene una y este navegador sí, la sube. */
+function vistaInicial() {
+  var espera = new Promise(function (r) { setTimeout(function () { r(null); }, 25000); });
+  var leer = new Promise(function (r) {
+    try { api('getVista').then(r, function () { r(null); }); } catch (e) { r(null); }
+  });
+  return Promise.race([leer, espera]).then(function (r) {
+    S.vistaOk = true;
+    if (r && r.ok && r.datos) { try { aplicarVista(JSON.parse(r.datos)); } catch (e) { /* vista dañada: se ignora */ } }
+    else if (r && r.ok) { var hayLocal = false; try { hayLocal = !!localStorage.getItem(PREF_KEY); } catch (e) { /* ignorar */ } if (hayLocal) pushVista(true); }
+  });
 }
 loadPrefs();
 
@@ -3818,7 +3871,8 @@ function banner(kind, msg, retry) {
 function busy(on) { document.body.classList.toggle('busy', on); }
 
 /* ---------- Inicio ---------- */
-function boot() {
+function boot() { vistaInicial().then(boot2); }
+function boot2() {
   var inicio = false;
   function arrancar(r) {
     S.init = r; renderMeta(); renderHist();
@@ -5959,7 +6013,7 @@ function rangoOk() { return isFinite(S.rango.min) && isFinite(S.rango.max) && S.
   function cambio() {
     S.rango = { min: parseFloat(String(a.value).replace(',', '.')), max: parseFloat(String(b.value).replace(',', '.')) };
     var ok = rangoOk(); a.classList.toggle('bad', !ok); b.classList.toggle('bad', !ok);
-    if (ok) { try { localStorage.setItem(RANGO_KEY, JSON.stringify(S.rango)); } catch (e) { /* ignorar */ } }
+    if (ok) { try { localStorage.setItem(RANGO_KEY, JSON.stringify(S.rango)); } catch (e) { /* ignorar */ } pushVista(); }
     if (S.cola.length && !S.guardando) renderCola();
   }
   a.addEventListener('input', cambio); b.addEventListener('input', cambio);
@@ -6347,7 +6401,7 @@ function aplicarTema() {
   el.textContent = ':root{--ink:' + t.ink + ';--bg:' + t.bg + ';--surface:' + t.surface + ';--navy:' + t.navy + ';--navy-2:' + oscurecer(t.navy, 0) + ';--teal:' + t.teal + ';--hi:' + t.hi + ';--hi-h:' + oscurecer(t.hi, 0.1) + ';--lo:' + t.lo + ';--lo-h:' + oscurecer(t.lo, 0.1) + ';--sem-ok:' + t.semOk + ';--sem-am:' + t.semAm + ';--sem-ro:' + t.semRo + ';--arr-up:' + t.arrUp + ';--arr-dn:' + t.arrDn + '}html,body{font-size:' + t.fs + 'px}';
 }
 function refrescarVista() { if (S.data && !S.data.vacio) { renderMatrix(); if (S.data.comp) renderCmpTable(); } }
-function guardarTema() { try { localStorage.setItem(TEMA_KEY, JSON.stringify(S.tema)); } catch (e) { /* ignorar */ } }
+function guardarTema() { try { localStorage.setItem(TEMA_KEY, JSON.stringify(S.tema)); } catch (e) { /* ignorar */ } pushVista(); }
 function openAjustes() {
   closeManual(true);
   var cuerpo = h('div', { class: 'aj-g' });
