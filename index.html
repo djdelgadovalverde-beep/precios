@@ -4376,7 +4376,7 @@ function escBloque(items, subs) {
 /** Insight 1: hoy contra ayer (resumen ejecutivo + detalle plegable). */
 function insightAyer(host, items, subs, out) {
   var d = S.data, vs = S.base ? 'el ' + d.prevTxt : 'ayer', vistos = {}, sub2cad = {}, CAD = {}, L = [], T = { s: 0, b: 0, n: 0 }, M = { CN: { n: 0, s: 0, b: 0, p: 0 }, OT: { n: 0, s: 0, b: 0, p: 0 } }, CADG = { CN: {}, OT: {} };
-  (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = (g.grupo === 'FAVORITA' ? x.id : g.grupo); }); });
+  (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = ((g.grupo === 'FAVORITA' || (g.subs || []).length === 1) ? x.id : g.grupo); }); });
   items.forEach(function (sk) {
     subs.forEach(function (sb) {
       var c = sk.cel[sb.id]; if (!c || c.inh || !c.hp) return;
@@ -4503,7 +4503,7 @@ function insightAyer(host, items, subs, out) {
 /** Insight 2: precios de CN contra el plan promocional, por cadena. */
 function insightPlan(host, items, subs, out) {
   var d = S.data, sub2cad = {}, L = [], n = 0, porC = {}, MIN = S.planMin;
-  (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = (g.grupo === 'FAVORITA' ? x.id : g.grupo); }); });
+  (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = ((g.grupo === 'FAVORITA' || (g.subs || []).length === 1) ? x.id : g.grupo); }); });
   items.forEach(function (sk) {
     if (sk.m !== 'CN' || sk.plan == null) return;
     subs.forEach(function (sb) {
