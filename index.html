@@ -715,6 +715,7 @@ kbd{font:600 11px var(--font);padding:2px 6px;border-radius:6px;border:1px solid
   <div class="tabs" role="tablist" aria-label="Secciones">
     <button class="tab" role="tab" id="tab-control" aria-controls="p-control" aria-selected="true" data-tab="control">Control de precios</button>
     <button class="tab" role="tab" id="tab-comp" aria-controls="p-comp" aria-selected="false" data-tab="comp">Competencia</button>
+    <button class="tab" role="tab" id="tab-wa" aria-controls="p-wa" aria-selected="false" data-tab="wa">Resumen WhatsApp</button>
     <button class="tab" role="tab" id="tab-analisis" aria-controls="p-analisis" aria-selected="false" data-tab="analisis">Análisis del día</button>
     <button class="tab" role="tab" id="tab-aud" aria-controls="p-aud" aria-selected="false" data-tab="aud">Auditoría</button>
     <button class="tab" role="tab" id="tab-skus" aria-controls="p-skus" aria-selected="false" data-tab="skus">SKU y marcas</button>
@@ -776,6 +777,11 @@ kbd{font:600 11px var(--font);padding:2px 6px;border-radius:6px;border:1px solid
       </div>
       <div id="cmpAyer"></div>
     </div>
+  </section>
+
+  <!-- RESUMEN PARA WHATSAPP -->
+  <section class="panel" id="p-wa" role="tabpanel" aria-labelledby="tab-wa" hidden>
+    <div class="stack" id="waBox"></div>
   </section>
 
   <!-- ANÁLISIS DEL DÍA -->
@@ -3792,7 +3798,7 @@ var AUD = { req: 0, data: null, key: '', modo: 'moda', sub: '', error: '', carga
 function setTab(t) {
   S.tab = t;
   document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); });
-  ['control', 'comp', 'analisis', 'aud', 'skus', 'ase', 'locales', 'cargas'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
+  ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'locales', 'cargas'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
   $('#filters').hidden = (t === 'cargas' || t === 'skus' || t === 'ase' || t === 'locales');
   closePop();
   if (t === 'ase') renderAse();
@@ -3936,7 +3942,7 @@ function loadData(forzar) {
 /** Filtros del tablero: la selección de fechas más el día de comparación elegido (0 = ayer). */
 function selDash() { var o = {}; Object.keys(S.sel).forEach(function (k) { o[k] = S.sel[k]; }); if (S.base) o.base = S.base; return o; }
 function pintadoRapido() { return lcGet('getDashboard.' + JSON.stringify([selDash(), S.rep])) ? 0 : 220; }
-function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderAnalisis(); if (window.ppAfterRender) { try { window.ppAfterRender(); } catch (e) { console.error(e); } } }
+function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderWa(); renderAnalisis(); if (window.ppAfterRender) { try { window.ppAfterRender(); } catch (e) { console.error(e); } } }
 
 /* ---------- KPIs ---------- */
 function renderMarcaSeg() {
@@ -4285,9 +4291,10 @@ var CMP = { det: null, detS: null };
 /** Insight en texto: cómo se movieron los precios frente al relevo anterior (ayer), en total y por cadena. */
 function cmpAyer(gs, subs) {
   var host = $('#cmpAyer'); if (!host) return; host.replaceChildren();
+  S.wa = { ayer: '', plan: '' };
   var seen = {}, items = [];
   gs.forEach(function (g) { g.f.forEach(function (f) { var sk = S.data.comp.skus[f[0]]; if (sk && !seen[f[0]]) { seen[f[0]] = 1; items.push({ k: f[0], s: sk.s, m: sk.m, cel: sk.cel, plan: sk.plan }); } }); });
-  insightAyer(host, items, subs); insightPlan(host, items, subs);
+  insightAyer(host, items, subs, S.wa); insightPlan(host, items, subs, S.wa);
 }
 /** Control de precios: los mismos dos insights con toda la matriz. */
 function ctlInsight() {
@@ -4313,7 +4320,7 @@ function escBloque(items, subs) {
   return h('div', { style: 'background:#FFF59D;color:#3b3200;border-radius:8px;padding:8px 12px;margin:0 0 12px' }, [h('div', { style: 'font-weight:700' }, '⭐ Precio escalera en ' + (l[0].sub) + ' (' + l.length + ')')].concat(filas));
 }
 /** Insight 1: hoy contra ayer (resumen ejecutivo + detalle plegable). */
-function insightAyer(host, items, subs) {
+function insightAyer(host, items, subs, out) {
   var d = S.data, vs = S.base ? 'el ' + d.prevTxt : 'ayer', vistos = {}, sub2cad = {}, CAD = {}, L = [], T = { s: 0, b: 0, n: 0 }, M = { CN: { n: 0, s: 0, b: 0, p: 0 }, OT: { n: 0, s: 0, b: 0, p: 0 } }, CADG = { CN: {}, OT: {} };
   (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = (g.grupo === 'FAVORITA' ? x.id : g.grupo); }); });
   items.forEach(function (sk) {
@@ -4435,11 +4442,12 @@ function insightAyer(host, items, subs) {
     });
     wbtn = h('button', { class: 'btn sm', type: 'button', style: 'margin-top:8px', title: 'Copia el resumen con formato para pegarlo en WhatsApp' }, 'Copiar mensaje de WhatsApp');
     wbtn.addEventListener('click', function () { copyText(tx.join('\n'), wbtn); });
-  }
+    if (out) out.ayer = tx.join('\n');
+  } else if (out && d.prevTxt && T.n) out.ayer = '*Variación de precios | hoy vs ' + (S.base ? d.prevTxt : 'ayer') + '*\n\nSin cambios de precio.';
   host.append(h('div', { class: 'note', style: 'margin:14px 0 0;line-height:1.55' }, h('div', { class: 'small', style: 'font-weight:700;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em' }, 'Insight'), ej, wbtn ? h('div', null, wbtn) : null, det.length ? dd : null));
 }
 /** Insight 2: precios de CN contra el plan promocional, por cadena. */
-function insightPlan(host, items, subs) {
+function insightPlan(host, items, subs, out) {
   var d = S.data, sub2cad = {}, L = [], n = 0, porC = {}, MIN = S.planMin;
   (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { sub2cad[x.id] = (g.grupo === 'FAVORITA' ? x.id : g.grupo); }); });
   items.forEach(function (sk) {
@@ -4460,7 +4468,7 @@ function insightPlan(host, items, subs) {
   var inp = h('input', { type: 'number', min: 0, max: 500, step: 1, value: MIN, 'aria-label': 'Mostrar diferencias desde cuántos centavos', style: 'width:64px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font:inherit;background:transparent;color:inherit' });
   inp.addEventListener('change', function () {
     var v = Math.round(Number(inp.value)); if (!isFinite(v) || v < 0) v = 0; if (v > 500) v = 500;
-    S.planMin = v; savePrefs(); ctlInsight(); renderCmpTable();
+    S.planMin = v; savePrefs(); ctlInsight(); renderCmpTable(); renderWa();
   });
   ej.push(h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:6px 10px;border:1px dashed var(--line);border-radius:8px' }, h('label', { class: 'small', style: 'font-weight:600' }, 'Mostrar diferencias contra el plan desde'), inp, h('span', { class: 'small' }, 'centavos')));
   if (!n) { ej.push(h('p', { style: 'margin:0' }, 'No hay plan promocional cargado para las fechas elegidas, o ningún SKU con plan tiene precio. Sube el plan en «Cargas de datos».')); host.append(h('div', { class: 'note', style: 'margin:14px 0 0;line-height:1.55' }, ej)); return; }
@@ -4507,7 +4515,8 @@ function insightPlan(host, items, subs) {
     var wb = h('button', { class: 'btn sm', type: 'button', style: 'margin-top:8px', title: 'Copia el resumen con formato para pegarlo en WhatsApp' }, 'Copiar mensaje de WhatsApp');
     wb.addEventListener('click', function () { copyText(tx.join('\n'), wb); });
     ej.push(h('div', null, wb));
-  }
+    if (out) out.plan = tx.join('\n');
+  } else if (out) out.plan = '*Precios de CN contra el plan promocional*\n\nTodos los precios de CN están en plan.';
   host.append(h('div', { class: 'note', style: 'margin:14px 0 0;line-height:1.55' }, ej));
 }
 function initCmpTools() {
@@ -4801,6 +4810,112 @@ function renderCmpTable() {
   nt.append(h('p', { class: 'muted small', style: 'margin:0;padding:0 16px 16px' }, notas.join(' ')));
 }
 initCmpTools();
+
+/* ---------- Resumen para WhatsApp: imagen + texto (hoy vs ayer) e imagen + texto (contra el plan) ---------- */
+function waComa(v) { return Number(v).toFixed(2).replace('.', ','); }
+function waDinero(v) { var c = Math.round(v * 100); return c === 0 ? '$ -' : '$' + (c < 0 ? '-' : ' ') + waComa(Math.abs(c) / 100); }
+var WA_NAVY = '#12296b', WA_BD = '1px solid #222';
+function waTd(txt, st, extra) { var a = { style: 'border:' + (extra && extra.nb ? '0' : '1px solid #444') + ';padding:2px 8px;white-space:nowrap;font:14px/1.35 Calibri,Arial,sans-serif;' + (st || '') }; return h('td', a, txt); }
+function waTh(txt, st) { return h('th', { style: 'background:' + WA_NAVY + ';color:#fff;border:1px solid #fff;padding:6px 8px;font:700 15px/1.3 Calibri,Arial,sans-serif;white-space:nowrap;' + (st || '') }, txt); }
+/** Celda de precio como en el Excel: verde = CN debajo de la competencia, naranja = encima, ↑↓ = contra el plan, N/D en gris. */
+function waCelda(g, row, sk, sub) {
+  var c = cmpCelda(g, row.k, sub), base = 'text-align:right;';
+  if (!c) return waTd(esND(row.k, sub) ? 'N/D' : '', base + (esND(row.k, sub) ? 'background:#D9DCE3;text-align:center;' : ''));
+  var dif = cmpDif(c), pct = c.ref && c.ref[S.cmpModo] ? (c.v / c.ref[S.cmpModo] - 1) * 100 : 0;
+  if (dif && Math.abs(pct) < S.tema.tol) dif = 0;
+  var bg = c.esc ? '#FFFF00' : dif === 1 ? '#F8CBAD' : dif === -1 ? '#C6EFCE' : '';
+  var arr = '';
+  if (sk.m === 'CN' && sk.plan != null) { var d = Math.round(c.v * 100) - Math.round(sk.plan * 100); if (d >= S.planMin && d > 0) arr = ' ↑'; else if (-d >= S.planMin && d < 0) arr = ' ↓'; }
+  return waTd(waComa(c.v) + arr, base + (bg ? 'background:' + bg + ';' : ''));
+}
+function waLeyenda(items) {
+  return h('table', { style: 'border-collapse:collapse;margin-top:14px' }, items.map(function (x) {
+    return h('tr', null, h('td', { style: 'width:100px;height:20px;background:' + x[0] + ';border:1px solid #ddd' }), h('td', { style: 'padding:0 8px;font:14px Calibri,Arial,sans-serif;color:#000' }, x[1]));
+  }));
+}
+function waTablaCadena(gs, subs, filtro, titulo, conLeyenda) {
+  var comp = S.data.comp, t = h('table', { style: 'border-collapse:collapse;background:#fff' });
+  t.append(h('thead', null,
+    h('tr', null, h('th', { colspan: 3 + subs.length, style: 'background:' + WA_NAVY + ';color:#fff;padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, titulo || 'PRECIOS DE LA CADENA')),
+    h('tr', null, [waTh('Orden', 'width:60px'), waTh('SKU', 'min-width:230px'), waTh('Marca', 'width:70px')].concat(subs.map(function (s) { return waTh(s.id, 'min-width:76px'); })))));
+  var tb = h('tbody'), n = 0, prev = false;
+  gs.forEach(function (g) {
+    var filas = g.f.filter(function (f) { return !filtro || filtro(g, f); });
+    if (!filas.length) return;
+    if (prev && !filtro) tb.append(h('tr', null, h('td', { colspan: 3 + subs.length, style: 'height:18px;border:0' })));
+    prev = true;
+    filas.forEach(function (f) {
+      var sk = comp.skus[f[0]], row = { k: f[0], s: sk.s }; n++;
+      var tr = h('tr', null, waTd(f[1] == null ? '' : f[1], 'text-align:right;'), waTd(sk.s, ''), waTd(sk.m, ''));
+      subs.forEach(function (s) { tr.append(waCelda(g, row, sk, s.id)); });
+      tb.append(tr);
+    });
+  });
+  t.append(tb);
+  return { t: t, n: n, ley: conLeyenda === false ? null : waLeyenda([['#FFFF00', 'precio en escalera'], ['#C6EFCE', 'precio debajo de la competencia'], ['#F8CBAD', 'precio encima de la competencia']]) };
+}
+function waTablaPlan(gs, subs) {
+  var comp = S.data.comp, filas = [];
+  var vistos = {};
+  gs.forEach(function (g) {
+    g.f.forEach(function (f) {
+      var sk = comp.skus[f[0]]; if (!sk || sk.m !== 'CN' || sk.plan == null || vistos[f[0]]) return;
+      vistos[f[0]] = 1;
+      var difs = subs.map(function (s) { var c = sk.cel[s.id]; return c ? Math.round(c.v * 100) - Math.round(sk.plan * 100) : null; });
+      if (!difs.some(function (x) { return x != null && x !== 0; })) return;
+      filas.push({ g: g, f: f, sk: sk, difs: difs });
+    });
+  });
+  var L = waTablaCadena(gs, subs, function (g, f) { return filas.some(function (r) { return r.g === g && r.f === f; }); }, 'PRECIOS DE LA CADENA', true);
+  var n = subs.length;
+  var wrap = h('table', { style: 'border-collapse:collapse;background:#fff' });
+  var hd = h('tr', null, [waTh('Plan promocional', 'min-width:120px')].concat(subs.map(function (s) { return waTh(s.id, 'min-width:76px'); })));
+  wrap.append(h('thead', null, h('tr', null, h('th', { colspan: 1 + n, style: 'background:' + WA_NAVY + ';color:#fff;padding:5px;font:700 16px Calibri,Arial,sans-serif;text-align:center' }, 'PRECIO VS PLAN PROMOCIONAL')), hd));
+  var tb = h('tbody');
+  filas.forEach(function (r) {
+    var tr = h('tr', null, waTd('$ ' + waComa(r.sk.plan), 'text-align:right;'));
+    r.difs.forEach(function (d) { tr.append(waTd(d == null ? '' : waDinero(d / 100), 'text-align:right;' + (d == null || d === 0 ? '' : 'background:' + (d < 0 ? '#4CD964' : '#FF4B4B') + ';'))); });
+    tb.append(tr);
+  });
+  wrap.append(tb);
+  var root = h('div', { style: 'display:inline-block;background:#fff;padding:10px' },
+    h('div', { style: 'display:flex;gap:26px;align-items:flex-start' },
+      h('div', null, L.t, L.ley),
+      h('div', null, wrap, waLeyenda([['#4CD964', 'precio debajo del plan promocional'], ['#FF4B4B', 'precio encima del plan promocional']]))));
+  return { el: root, n: filas.length };
+}
+function waBloque(num, titulo, desc, imgEl, vacio, texto, nombre) {
+  var ta = h('textarea', { readonly: '', rows: Math.min(18, Math.max(5, (texto || '').split('\n').length + 1)), style: 'width:100%;box-sizing:border-box;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface,#fff);color:inherit;resize:vertical', 'aria-label': 'Texto para WhatsApp: ' + titulo });
+  ta.value = texto || '';
+  var bImg = h('button', { class: 'btn primary', type: 'button', disabled: vacio ? '' : null }, 'Copiar imagen');
+  var bTxt = h('button', { class: 'btn', type: 'button', disabled: texto ? null : '' }, 'Copiar texto');
+  var bDl = h('button', { class: 'btn', type: 'button', disabled: vacio ? '' : null }, 'Descargar PNG');
+  bImg.addEventListener('click', function () {
+    var o = bImg.textContent; bImg.disabled = true; bImg.textContent = 'Generando…';
+    copiarImagen(Exp.png(imgEl, {}), nombreArch(nombre, 'png')).then(function (ok) { bImg.disabled = false; bImg.textContent = ok ? '¡Copiada!' : o; if (ok) setTimeout(function () { bImg.textContent = o; }, 1400); })
+      .catch(function (e) { bImg.disabled = false; bImg.textContent = o; banner('err', 'No pude generar la imagen: ' + e.message); });
+  });
+  bDl.addEventListener('click', function () { Exp.png(imgEl, {}).then(function (b) { Exp.save(b, nombreArch(nombre, 'png')); }).catch(function (e) { banner('err', 'No pude generar la imagen: ' + e.message); }); });
+  bTxt.addEventListener('click', function () { copyText(ta.value, bTxt); });
+  return h('div', { class: 'card' },
+    h('div', { class: 'card-h' }, h('div', null, h('h2', null, num + ' · ' + titulo), h('span', { class: 'sub' }, desc)), h('div', { class: 'mx-tools' }, bImg, bDl, bTxt)),
+    h('div', { style: 'padding:12px 16px;overflow:auto;border-top:1px solid var(--line-2)' }, vacio ? h('div', { class: 'empty' }, h('p', null, vacio)) : imgEl),
+    h('div', { style: 'padding:0 16px 16px' }, h('div', { class: 'small', style: 'font-weight:700;margin:0 0 6px' }, 'Texto para pegar con la imagen'), ta));
+}
+function renderWa() {
+  var box = $('#waBox'); if (!box) return; box.replaceChildren();
+  var d = S.data;
+  if (!d || d.vacio || !d.comp || d.comp.error) { box.append(h('div', { class: 'card' }, h('div', { class: 'empty', style: 'padding:24px' }, h('h3', null, 'Sin datos para esta selección'), h('p', null, 'Elige una fecha con precios y revisa la hoja «COMPETENCIA».')))); return; }
+  var subs = cmpSubs(), gs = d.comp.grupos.filter(function (g) { return g.tipo === 'M' && cmpVisible(g); }), wa = S.wa || { ayer: '', plan: '' };
+  var f1 = waTablaCadena(gs, subs, null, 'PRECIOS DE LA CADENA', true);
+  var img1 = h('div', { style: 'display:inline-block;background:#fff;padding:10px' }, f1.t, f1.ley);
+  var p2 = waTablaPlan(gs, subs);
+  box.append(
+    h('div', { class: 'note' }, 'Fecha: ' + d.fechaTxt + '. Las imágenes usan los grupos de la hoja «COMPETENCIA» (sin los formatos automáticos) y las subcadenas visibles en «Competencia»; el texto es el de los insights de esa pestaña. Pega primero la imagen en WhatsApp y luego el texto como pie o mensaje.'),
+    waBloque('Imagen 1', 'Precios de la cadena', 'Tabla de CN frente a la competencia + variación de hoy contra ayer', img1, f1.n ? '' : 'No hay SKU en los grupos seleccionados.', wa.ayer, 'whatsapp_cadena'),
+    waBloque('Imagen 2', 'Precio vs plan promocional', 'SKU de CN con diferencia contra el plan promocional', p2.el, p2.n ? '' : 'Ningún SKU de CN tiene diferencia contra el plan en esta selección.', wa.plan, 'whatsapp_plan'));
+}
+
 
 
 /** TITAN: botón para modificar el precio de las encuestas y marcarlo como precio escalera. */
@@ -6280,6 +6395,7 @@ $('#btnAjustes').addEventListener('click', openAjustes);
 var HERO = {
   control: ['Control de precios', 'Matriz de precios por SKU y cadena para la fecha elegida, con marcas de cambio, mínimos y máximos.'],
   comp: ['Competencia', 'Compara el precio de cada SKU entre cadenas y marca el más caro y el más barato.'],
+  wa: ['Resumen para WhatsApp', 'Dos imágenes con su texto, listas para copiar y pegar en WhatsApp (o para que el bot las envíe).'],
   analisis: ['Análisis del día', 'Variaciones, diferencias y puntos a revisar frente al relevo anterior y a la semana pasada.'],
   aud: ['Auditoría', 'Encuestas, fotos y novedades del período para revisar la calidad del dato.'],
   skus: ['SKU y marcas', 'Catálogo de productos y la marca asignada a cada uno.'],

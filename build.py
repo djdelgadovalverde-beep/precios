@@ -15,8 +15,8 @@ html = html.replace(old, new, 1)
 
 
 # 1b) Enlaces para las extensiones (el script principal es una función privada)
-html = html.replace('function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderAnalisis(); }',
-  'function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderAnalisis(); if (window.ppAfterRender) { try { window.ppAfterRender(); } catch (e) { console.error(e); } } }', 1)
+html = html.replace('function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderWa(); renderAnalisis(); }',
+  'function renderAll() { renderCtx(); ctlInsight(); renderMarcaSeg(); renderMxTools(); renderMatrix(); renderLegend(); renderCmpTools(); renderCmpTable(); renderWa(); renderAnalisis(); if (window.ppAfterRender) { try { window.ppAfterRender(); } catch (e) { console.error(e); } } }', 1)
 assert 'ppAfterRender' in html
 html = html.replace('function leerArchivo(file) {', 'function leerArchivo(file) { return window.ppLeer ? window.ppLeer(file, leerArchivo0) : leerArchivo0(file); }\nfunction leerArchivo0(file) {', 1)
 i = html.rindex('boot();\n})();')
