@@ -4316,12 +4316,9 @@ function iFdl(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('es-E
 function iMean(a) { return a.length ? Math.round(a.reduce(function (s, x) { return s + x; }, 0) / a.length) : null; }
 function iNf(v) { return v == null ? '—' : String(v); }
 function iTit(t) { return String(t).toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }); }
-/** Nombre legible del usuario de Involves (ECECM001 -> nombre de la plantilla de asesores, si está cargada). */
-function iNombre(e) {
-  var k = String(e).toUpperCase(), m = k.match(/^EC(ECM\d+)$/); if (m) k = m[1];
-  var x = S.ecm && S.ecm[k]; if (!x || !x.nombre) return String(e);
-  return iTit(String(x.nombre).trim().split(/\s+/).slice(0, 3).join(' '));
-}
+/** Código del ECM: ECECM080 y ECM080 son el mismo (se muestra como ECM080). */
+function iCod(e) { return String(e == null ? '' : e).trim().toUpperCase().replace(/^ECECM/, 'ECM'); }
+function iNombre(e) { return iCod(e); }
 function iCorto(e, n) { var t = iNombre(e); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
 function ingCargar(forzar) {
   if (ING.cargando || (ING.raw && !forzar)) return;
@@ -4329,7 +4326,7 @@ function ingCargar(forzar) {
   api('getCheckinDias').then(function (r) {
     ING.cargando = false;
     if (!r || !r.ok) { ING.err = (r && r.error) || 'No pude leer el check-in guardado.'; ING.raw = []; }
-    else { ING.raw = r.filas.map(function (a) { return { f: a[0], e: a[1], reg: a[2], ciu: a[3], pdv: a[4], red: a[5], ent: a[6], sal: a[7], sys: a[8] }; }); ING.registrado = r.registrado || ''; }
+    else { ING.raw = r.filas.map(function (a) { return { f: a[0], e: iCod(a[1]), reg: a[2], ciu: a[3], pdv: a[4], red: a[5], ent: a[6], sal: a[7], sys: a[8] }; }); ING.registrado = r.registrado || ''; }
     ING.ed = null; if (S.tab === 'ing') renderIng();
   }).catch(function (e) { ING.cargando = false; ING.err = e.message || String(e); ING.raw = []; if (S.tab === 'ing') renderIng(); });
 }
@@ -4511,16 +4508,16 @@ function chartIngGantt(box, V) {
 }
 /* ---- exportaciones ---- */
 function ingRango(V) { var d = V.days; return d.length ? (d.length > 1 ? d[0] + '_' + d[d.length - 1] : d[0]) : 'sin-datos'; }
-function ingFilasDet(rows) { return rows.map(function (r) { return [r.fecha, iNombre(r.empleado), r.empleado, r.ciudad, r.ingreso, r.atraso, r.estado, r.salida, r.jornada, r.pdv, r.ef, r.con, r.sin, r.nota]; }); }
-var ING_H_DET = ['Día', 'Nombre', 'Usuario', 'Ciudad', 'Ingreso', 'Atraso (min)', 'Estado', 'Salida', 'Jornada (min)', 'En PDV (min)', 'Eficiencia (%)', 'PDV con check-in', 'PDV sin check-in', 'Observación'];
-function ingFilasEcm(rows) { return ingPorEcm(rows).sort(function (a, b) { return b.tard - a.tard || (b.atr || 0) - (a.atr || 0); }).map(function (r) { return [r.nombre, r.empleado, r.ciudad, r.con, r.tard, r.pct, r.atr, r.ing == null ? null : iHm(r.ing), r.ef, r.sin]; }); }
-var ING_H_ECM = ['Nombre', 'Usuario', 'Ciudad', 'Días con check-in', 'Días tardíos', '% días tardíos', 'Atraso prom. (min)', 'Ingreso prom.', 'Eficiencia prom. (%)', 'Días sin check-in'];
+function ingFilasDet(rows) { return rows.map(function (r) { return [r.fecha, r.empleado, r.ciudad, r.ingreso, r.atraso, r.estado, r.salida, r.jornada, r.pdv, r.ef, r.con, r.sin, r.nota]; }); }
+var ING_H_DET = ['Día', 'ECM', 'Ciudad', 'Ingreso', 'Atraso (min)', 'Estado', 'Salida', 'Jornada (min)', 'En PDV (min)', 'Eficiencia (%)', 'PDV con check-in', 'PDV sin check-in', 'Observación'];
+function ingFilasEcm(rows) { return ingPorEcm(rows).sort(function (a, b) { return b.tard - a.tard || (b.atr || 0) - (a.atr || 0); }).map(function (r) { return [r.empleado, r.ciudad, r.con, r.tard, r.pct, r.atr, r.ing == null ? null : iHm(r.ing), r.ef, r.sin]; }); }
+var ING_H_ECM = ['ECM', 'Ciudad', 'Días con check-in', 'Días tardíos', '% días tardíos', 'Atraso prom. (min)', 'Ingreso prom.', 'Eficiencia prom. (%)', 'Días sin check-in'];
 function ingHoja(nombre, cab, filas) { return { name: nombre, rows: [H(cab)].concat(filas.length ? filas : [['Sin datos']]), widths: cab.map(function (c) { return Math.max(12, Math.min(40, c.length + 4)); }), freeze: 1 }; }
 function ingFilasPdv(rows) {
-  var o = []; rows.slice().sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || a.empleado.localeCompare(b.empleado); }).forEach(function (r) { r.pdvList.forEach(function (p) { o.push([r.fecha, iNombre(r.empleado), r.empleado, r.region, r.ciudad, p.pdv, p.red, p.ent, p.sal, p.min, p.nota, r.ingreso, r.estado]); }); });
+  var o = []; rows.slice().sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || a.empleado.localeCompare(b.empleado); }).forEach(function (r) { r.pdvList.forEach(function (p) { o.push([r.fecha, r.empleado, r.region, r.ciudad, p.pdv, p.red, p.ent, p.sal, p.min, p.nota, r.ingreso, r.estado]); }); });
   return o;
 }
-var ING_H_PDV = ['Día', 'Nombre', 'Usuario', 'Región', 'Ciudad', 'PDV', 'Red', 'Entrada', 'Salida', 'Minutos en PDV', 'Observación', 'Ingreso del ECM en el día', 'Estado del ingreso'];
+var ING_H_PDV = ['Día', 'ECM', 'Región', 'Ciudad', 'PDV', 'Red', 'Entrada', 'Salida', 'Minutos en PDV', 'Observación', 'Ingreso del ECM en el día', 'Estado del ingreso'];
 function ingExcelTodo() {
   var V = ingView(), sh = [
     ingHoja('Por día', ['Día', 'Jornadas con check-in', 'A tiempo', 'Tardías', '% tardías', 'Atraso prom. (min)', 'Eficiencia prom. (%)', 'Sin check-in'], ingPorDia(V).map(function (k) { return [k.d, k.con, k.ok, k.tard, k.pct, k.atr, k.ef, k.sin]; })),
@@ -4658,7 +4655,7 @@ function renderIng() {
     ingTarjeta('Ingresos por día', 'Cuántos ECM ingresaron a tiempo y cuántos tarde cada día. Clic en un día para filtrar todo el tablero.', h('div', null, leyDias, bDias), function () { return [ingHoja('Por día', ['Día', 'Jornadas con check-in', 'A tiempo', 'Tardías', '% tardías', 'Atraso prom. (min)', 'Eficiencia prom. (%)', 'Sin check-in'], porDiaRows.map(function (x) { return [x.d, x.con, x.ok, x.tard, x.pct, x.atr, x.ef, x.sin]; }))]; }),
     ingTarjeta('Eficiencia de jornada por día', 'Tiempo dentro de un PDV ÷ tiempo entre el primer ingreso y la última salida, promedio de los ECM de cada día.', bEf, function () { return [ingHoja('Eficiencia', ['Día', 'Eficiencia prom. (%)', 'Jornadas calculables'], porDiaRows.map(function (x) { return [x.d, x.ef, x.nef]; }))]; })));
   box.append(ingTarjeta('¿A qué hora ingresan?', 'Primer check-in del día en tramos de 30 minutos. A la izquierda de la línea punteada (09:00) están los que ingresaron a tiempo.', bHora, function () { var B = ingBinsHora(V); return [ingHoja('Hora de ingreso', ['Ingresó hasta las', 'Jornadas', 'Condición'], B.ends.map(function (e) { return [iHm(e), B.bins[e], e <= ING_LIM ? 'A tiempo' : 'Tarde']; }))]; }));
-  box.append(ingTarjeta('ECM con más ingresos tardíos', 'Los 15 primeros según días tardíos. La barra es el atraso promedio en esos días (minutos después de las 09:00).', bRank, function () { return [ingHoja('Ranking', ['Nombre', 'Usuario', 'Ciudad', 'Días tardíos', 'Días con check-in', '% días tardíos', 'Atraso prom. (min)'], ingRank(V.sel, 999).map(function (x) { return [x.nombre, x.empleado, x.ciudad, x.tard, x.con, x.pct, x.atr]; }))]; }));
+  box.append(ingTarjeta('ECM con más ingresos tardíos', 'Los 15 primeros según días tardíos. La barra es el atraso promedio en esos días (minutos después de las 09:00).', bRank, function () { return [ingHoja('Ranking', ['ECM', 'Ciudad', 'Días tardíos', 'Días con check-in', '% días tardíos', 'Atraso prom. (min)'], ingRank(V.sel, 999).map(function (x) { return [x.empleado, x.ciudad, x.tard, x.con, x.pct, x.atr]; }))]; }));
   var leyG = h('div', { class: 'ing-leg' }, h('span', null, h('i', { class: 'ing-sw ok' }), 'Ingreso a tiempo'), h('span', null, h('i', { class: 'ing-sw late' }), 'Ingreso tardío'), h('span', null, h('i', { class: 'ing-sw vis' }), 'Tiempo en un PDV'), h('span', null, h('i', { class: 'ing-sw dash' }), 'Límite 09:00'));
   box.append(ingTarjeta('Línea de tiempo de la jornada', ' ', h('div', null, leyG, bGantt), function () { var dd = ING.dia || V.days[V.days.length - 1]; return [ingHoja('Línea de tiempo', ING_H_DET, ingFilasDet(V.base.filter(function (r) { return r.fecha === dd && r.ingreso_min != null && (!ING.mos || r.estado === ING.mos); }).sort(function (a, b) { return a.ent_s - b.ent_s; })))]; }, { id: 'ingGanttSub' }));
   /* tabla */
@@ -4687,17 +4684,17 @@ function renderIng() {
 }
 function ingTabla(V) {
   var porEcm = ING.tab === 'ecm', q = ING.q.trim().toLowerCase();
-  var coincide = function (r) { return !q || (iNombre(r.empleado) + ' ' + r.empleado + ' ' + r.ciudad).toLowerCase().indexOf(q) >= 0; };
+  var coincide = function (r) { return !q || (r.empleado + ' ' + r.ciudad).toLowerCase().indexOf(q) >= 0; };
   var heads, rows, fill, nota = '';
   if (porEcm) {
     heads = [['ECM'], ['Ciudad'], ['Días con check-in', 'n'], ['Días tardíos', 'n'], ['% días tardíos', 'n'], ['Atraso prom. (min)', 'n'], ['Ingreso prom.', 'n'], ['Eficiencia prom.', 'n'], ['Días sin check-in', 'n']];
     rows = ingPorEcm(V.sel).filter(function (r) { return coincide({ empleado: r.empleado, ciudad: r.ciudad }) && (!ING.mos || (ING.mos === 'Tardío' ? r.tard > 0 : ING.mos === 'A tiempo' ? r.con - r.tard > 0 : r.sin > 0)); })
       .sort(function (a, b) { return b.tard - a.tard || (b.atr || 0) - (a.atr || 0) || a.empleado.localeCompare(b.empleado); });
     fill = function (tr, r) {
-      tr.append(h('td', null, h('b', null, r.nombre), r.nombre !== r.empleado ? h('span', { class: 'small muted' }, ' · ' + r.empleado) : null), h('td', null, r.ciudad), h('td', { class: 'n' }, r.con),
+      tr.append(h('td', null, h('b', null, r.empleado)), h('td', null, r.ciudad), h('td', { class: 'n' }, r.con),
         h('td', { class: 'n' }, r.tard > 0 ? h('span', { class: 'ing-pill l' }, String(r.tard)) : '0'), h('td', { class: 'n' }, r.pct == null ? '—' : r.pct + '%'), h('td', { class: 'n' }, iNf(r.atr)), h('td', { class: 'n' }, r.ing == null ? '—' : iHm(r.ing)));
       var te = h('td', { class: 'n' }); ingEfCelda(te, r.ef); tr.append(te, h('td', { class: 'n' }, r.sin));
-      tr.style.cursor = 'pointer'; tr.title = 'Clic para ver el detalle de ' + r.nombre; tr.addEventListener('click', function () { ingDetalle(r.empleado); });
+      tr.style.cursor = 'pointer'; tr.title = 'Clic para ver el detalle de ' + r.empleado; tr.addEventListener('click', function () { ingDetalle(r.empleado); });
     };
   } else {
     heads = [['Día'], ['ECM'], ['Ciudad'], ['Ingreso', 'n'], ['Atraso (min)', 'n'], ['Estado'], ['Salida', 'n'], ['Jornada (min)', 'n'], ['En PDV (min)', 'n'], ['Eficiencia', 'n'], ['Observación']];
@@ -4716,7 +4713,7 @@ function ingTabla(V) {
   var tabs = h('div', { class: 'ing-tabs', 'data-noexport': '1' },
     h('button', { class: 'btn' + (porEcm ? ' primary' : ''), type: 'button', onclick: function () { ING.tab = 'ecm'; renderIng(); } }, 'Resumen por ECM'),
     h('button', { class: 'btn' + (!porEcm ? ' primary' : ''), type: 'button', onclick: function () { ING.tab = 'dia'; renderIng(); } }, 'Detalle por día'));
-  var bus = h('input', { type: 'search', placeholder: 'Buscar ECM o ciudad…', value: ING.q, 'aria-label': 'Buscar ECM o ciudad', style: 'min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);min-width:220px' });
+  var bus = h('input', { type: 'search', placeholder: 'Buscar ECM (ej. ECM080) o ciudad…', value: ING.q, 'aria-label': 'Buscar ECM o ciudad', style: 'min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);min-width:220px' });
   bus.addEventListener('change', function () { ING.q = bus.value; renderIng(); });
   var cuerpo = h('div', null, h('div', { class: 'ing-bar', 'data-noexport': '1' }, tabs, bus), h('div', { class: 'ing-tw' }, h('table', { class: 'ing-t' }, h('thead', null, th), tb)),
     h('p', { class: 'small muted', style: 'margin:8px 0 0' }, (porEcm ? 'Resumen de los días seleccionados, ordenado por días tardíos. Clic en un ECM para ver su detalle. ' : 'Una fila por ECM y día. Clic en una fila para ver sus puntos de venta. ') + nota));
