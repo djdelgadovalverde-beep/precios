@@ -6920,8 +6920,8 @@ function renderCond() {
 var ING_LIM = 540, ING_KEY = 'precios.ing';
 var ING_C = { navy: '#0F1B3D', blue: '#0E86D4', deep: '#1B56A6', yel: '#FFDD00', yelD: '#B89B00', mut: '#5C6883', line: '#E3E8F1' };
 var ING_VERDE = 10, ING_AMBAR = 25;   // % de jornadas tardías: hasta 10 = bien, hasta 25 = atención, más = mejorar (referencia)
-var ING = { raw: null, ed: null, edKey: '', cargando: false, err: '', registrado: '', reg: '', dia: '', mos: '', usr: 'ecec, nuevo', tab: 'ecm', q: '' };
-try { var ing0 = JSON.parse(localStorage.getItem(ING_KEY) || 'null'); if (ing0 && typeof ing0.usr === 'string') ING.usr = ing0.usr; } catch (e) { /* ignorar */ }
+var ING = { raw: null, ed: null, edKey: '', cargando: false, err: '', registrado: '', reg: '', dia: '', mos: '', usr: 'ecm', tab: 'ecm', q: '' };
+try { var ing0 = JSON.parse(localStorage.getItem(ING_KEY) || 'null'); if (ing0 && typeof ing0.usr === 'string' && ing0.usr !== 'ecec, nuevo') ING.usr = ing0.usr; } catch (e) { /* ignorar */ }
 var SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, at, txt) { var e = document.createElementNS(SVGNS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); if (txt != null) e.textContent = txt; return e; }
 function iEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -7236,13 +7236,13 @@ function renderIng() {
   }
   var V = ingView(), k = ingKpi(V.sel), ds = {}; V.sel.forEach(function (r) { ds[r.fecha] = 1; }); var dias = Object.keys(ds).sort();
   /* filtros */
-  var usr = h('input', { type: 'text', id: 'ingUsr', value: ING.usr, spellcheck: 'false', placeholder: 'ecec, nuevo', title: 'Solo se cuentan los usuarios cuyo nombre contiene alguno de estos textos (separa con coma). Déjalo vacío para ver a todos.' });
+  var usr = h('input', { type: 'text', id: 'ingUsr', value: ING.usr, spellcheck: 'false', placeholder: 'ecm', title: 'Solo se cuentan los usuarios cuyo nombre contiene alguno de estos textos (separa con coma). Déjalo vacío para ver a todos.' });
   usr.addEventListener('change', function () { ING.usr = usr.value; try { localStorage.setItem(ING_KEY, JSON.stringify({ usr: ING.usr })); } catch (e) { /* ignorar */ } renderIng(); });
   var filtros = h('div', { class: 'card ing-fl' },
     ingSelect('ingDia', '¿Qué día quieres ver?', [['', 'Todos los días (' + V.days.length + ')']].concat(V.days.slice().reverse().map(function (d) { return [d, iFdl(d)]; })), ING.dia, function (v) { ING.dia = v; renderIng(); }),
     ingSelect('ingReg', 'Región', [['', 'Todas']].concat(V.regs.map(function (r) { return [r, r]; })), ING.reg, function (v) { ING.reg = v; renderIng(); }),
     ingSelect('ingMos', 'Mostrar en tablas y línea de tiempo', [['', 'Todos'], ['Tardío', 'Solo tardíos'], ['A tiempo', 'Solo a tiempo'], ['Sin check-in', 'Sin check-in']], ING.mos, function (v) { ING.mos = v; renderIng(); }),
-    h('label', { class: 'ing-f' }, h('span', null, 'Equipo (usuarios que contienen)'), usr),
+    h('label', { class: 'ing-f' }, h('span', null, 'Equipo (por defecto solo ECM)'), usr),
     h('div', { class: 'ing-f', style: 'justify-content:flex-end' }, h('span', null, ' '), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
       h('button', { class: 'btn', type: 'button', onclick: ingExcelTodo }, 'Excel (todo)'),
       h('button', { class: 'btn', type: 'button', title: 'Volver a leer el check-in guardado', onclick: function () { ING.raw = null; ingCargar(true); renderIng(); } }, 'Actualizar'))));
@@ -7292,7 +7292,7 @@ function renderIng() {
       h('p', { style: 'margin:0' }, h('b', null, 'Jornada: '), 'va del primer check-in a la última salida.'),
       h('p', { style: 'margin:0' }, h('b', null, 'Eficiencia: '), 'minutos dentro de un punto de venta ÷ minutos de jornada. Si dos registros se traslapan, el tiempo se cuenta una sola vez. Lo que falta para 100% es traslado, esperas o tiempo sin visita.'),
       h('p', { style: 'margin:0' }, h('b', null, 'No calculable: '), 'los días con un check-out cerrado por el sistema a las 23:59, o con menos de 2 PDV con check-in y check-out, quedan sin jornada ni eficiencia.'),
-      h('p', { style: 'margin:0' }, h('b', null, 'Equipo: '), 'el filtro «ecec, nuevo» deja solo los usuarios cuyo nombre contiene alguno de esos textos. Déjalo vacío para ver a todos.'),
+      h('p', { style: 'margin:0' }, h('b', null, 'Equipo: '), 'el filtro «ecm» deja solo a los ECM (usuarios cuyo código contiene ECM). Déjalo vacío para ver a todos.'),
       h('p', { style: 'margin:8px 0 0' }, h('button', { class: 'btn sm', type: 'button', onclick: function () {
         if (!window.confirm('¿Borrar todo el historial de check-in por día? Se volverá a llenar cuando cargues el informe otra vez.')) return;
         api('borrarCheckinDias').then(function (r) { if (!r.ok) throw new Error(r.error); ING.raw = []; ING.ed = null; ING.dia = ''; renderIng(); }).catch(function (e) { toast('No pude borrar: ' + e.message); });
