@@ -1315,7 +1315,7 @@ function pushVista(ya) {
   if (!S.vistaOk && !ya) return;                      // hasta leer la vista de la base no se sobrescribe nada
   clearTimeout(vistaT);
   vistaT = setTimeout(function () {
-    try { window.ppReady.then(function () { return window.ppCall('saveVista', [JSON.stringify(vistaObj())]); }).catch(function () { /* sin conexión: queda en este navegador */ }); } catch (e) { /* ignorar */ }
+    try { window.ppReady.then(function () { return window.ppCall('saveVistaCompartida', [JSON.stringify(vistaObj())]); }).catch(function () { /* sin conexión: queda en este navegador */ }); } catch (e) { /* ignorar */ }
   }, ya ? 0 : 800);
 }
 function aplicarVista(p) {
@@ -1333,7 +1333,7 @@ function aplicarVista(p) {
 function vistaInicial() {
   var espera = new Promise(function (r) { setTimeout(function () { r(null); }, 25000); });
   var leer = new Promise(function (r) {
-    try { api('getVista').then(r, function () { r(null); }); } catch (e) { r(null); }
+    try { api('getVistaCompartida').then(r, function () { r(null); }); } catch (e) { r(null); }
   });
   return Promise.race([leer, espera]).then(function (r) {
     S.vistaOk = true;
@@ -4009,7 +4009,9 @@ S.cond = { web: { el: {}, reglas: [] }, xls: { el: {}, reglas: [] } };
 var COND_UI = { w: 'web' };
 function condSpec(w, id) { var l = COND_EL[w]; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
 function condDef(sp, k) { var key = sp[k + 'Key']; if (key) return TEMA_DEF[key]; return sp[k] || ''; }
-function condGet(w, id, k) {
+function condOff(w, id) { var o = S.cond[w].el[id]; return !!(o && o.off); }
+function condGet(w, id, k) { return condOff(w, id) ? '' : condGetRaw(w, id, k); }
+function condGetRaw(w, id, k) {
   var sp = condSpec(w, id); if (!sp) return '';
   k = k || 'bg';
   if (w === 'web' && sp[k + 'Key']) return S.tema[sp[k + 'Key']];
@@ -4022,7 +4024,9 @@ function condSet(w, id, k, v) {
   if (v) o[k] = v; else delete o[k];
   if (!Object.keys(o).length) delete S.cond[w].el[id];
 }
-function condSim(w, id) { var sp = condSpec(w, id), o = S.cond[w].el[id]; return o && o.sim != null ? o.sim : (sp && sp.sim != null ? sp.sim : ''); }
+function condSimRaw(w, id) { var sp = condSpec(w, id), o = S.cond[w].el[id]; return o && o.sim != null ? o.sim : (sp && sp.sim != null ? sp.sim : ''); }
+function condSim(w, id) { return condOff(w, id) ? '' : condSimRaw(w, id); }
+function condSetOff(w, id, off) { var o = S.cond[w].el[id] || (S.cond[w].el[id] = {}); if (off) o.off = true; else delete o.off; if (!Object.keys(o).length) delete S.cond[w].el[id]; }
 function SIM(id) { return condSim('web', id); }
 function XSIM(id) { return condSim('xls', id); }
 function XL(id, k) { return condGet('xls', id, k); }
@@ -4052,7 +4056,7 @@ function condCargar(o) {
     if (x.el && typeof x.el === 'object') Object.keys(x.el).forEach(function (id) {
       if (!condSpec(w, id)) return;
       var q = x.el[id] || {}, n = {};
-      if (condColor(q.bg)) n.bg = q.bg; if (condColor(q.fg)) n.fg = q.fg; if (typeof q.sim === 'string') n.sim = q.sim.slice(0, 8);
+      if (condColor(q.bg)) n.bg = q.bg; if (condColor(q.fg)) n.fg = q.fg; if (typeof q.sim === 'string') n.sim = q.sim.slice(0, 8); if (q.off === true && id !== 'hdr') n.off = true;
       if (Object.keys(n).length) el[id] = n;
     });
     S.cond[w].el = el;
@@ -4095,16 +4099,22 @@ function condPintarTd(td, rs) {
 }
 /* ---- estilos de la web (solo lo que se cambió; lo demás lo siguen dando las hojas de estilo de siempre) ---- */
 function aplicarCond() {
-  var css = [], g = function (id, k) { return condGet('web', id, k); }, cambio = function (id, k) { return g(id, k) !== condDef(condSpec('web', id), k); };
-  [['b1', '.mx td.b1'], ['b2', '.mx td.b2']].forEach(function (x) { if (cambio(x[0], 'bg')) css.push(x[1] + ',.mx tr:hover ' + x[1].slice(4) + '{background:' + g(x[0], 'bg') + '}'); });
+  var css = [], g = function (id, k) { return condGetRaw('web', id, k); }, off = function (id) { return condOff('web', id); }, cambio = function (id, k) { return g(id, k) !== condDef(condSpec('web', id), k); };
+  [['b1', '.mx td.b1'], ['b2', '.mx td.b2']].forEach(function (x) { if (!off(x[0]) && cambio(x[0], 'bg')) css.push(x[1] + ',.mx tr:hover ' + x[1].slice(4) + '{background:' + g(x[0], 'bg') + '}'); });
   [['hi', '.cmp td.hi,.mx td.hi'], ['lo', '.cmp td.lo,.mx td.lo'], ['semOk', 'td.sem-ok'], ['semAm', 'td.sem-am'], ['semRo', 'td.sem-ro'], ['b1', '.mx td.b1'], ['b2', '.mx td.b2']].forEach(function (x) {
-    var f = g(x[0], 'fg'); if (f) css.push(x[1].split(',').map(function (q) { return q + ',' + q + ' .price'; }).join(',') + '{color:' + f + '}');
+    var f = off(x[0]) ? '' : g(x[0], 'fg'); if (f) css.push(x[1].split(',').map(function (q) { return q + ',' + q + ' .price'; }).join(',') + '{color:' + f + '}');
   });
-  if (cambio('esc', 'bg') || cambio('esc', 'fg')) css.push('td.esc,.mx td.esc,.cmp td.esc{background:' + g('esc', 'bg') + '!important;color:' + g('esc', 'fg') + '}td.esc .price{color:' + g('esc', 'fg') + '}');
-  if (cambio('nd', 'bg')) css.push('.cmp td.nd,.cmp tr:hover td.nd{background:' + g('nd', 'bg') + '}');
-  if (cambio('na', 'bg') || cambio('na', 'fg')) css.push('.mx td.na,.cmp td.na{background:' + g('na', 'bg') + '!important}.na-b{color:' + g('na', 'fg') + '}');
-  if (cambio('man', 'bg')) css.push('.mx td.manual,.mx td.manual.b1,.mx td.manual.b2{background:' + g('man', 'bg') + '!important}');
-  css.push('.arr.pu{color:' + g('planUp', 'fg') + '}.arr.pd{color:' + g('planDn', 'fg') + '}.dlt.up{color:' + g('chgUp', 'fg') + '}.dlt.dn{color:' + g('chgDn', 'fg') + '}td.x-min{box-shadow:inset 0 -3px 0 ' + g('xmin', 'fg') + '}td.x-max{box-shadow:inset 0 3px 0 ' + g('xmax', 'fg') + '}');
+  if (!off('esc') && (cambio('esc', 'bg') || cambio('esc', 'fg'))) css.push('td.esc,.mx td.esc,.cmp td.esc{background:' + g('esc', 'bg') + '!important;color:' + g('esc', 'fg') + '}td.esc .price{color:' + g('esc', 'fg') + '}');
+  if (!off('nd') && cambio('nd', 'bg')) css.push('.cmp td.nd,.cmp tr:hover td.nd{background:' + g('nd', 'bg') + '}');
+  if (!off('na') && (cambio('na', 'bg') || cambio('na', 'fg'))) css.push('.mx td.na,.cmp td.na{background:' + g('na', 'bg') + '!important}.na-b{color:' + g('na', 'fg') + '}');
+  if (!off('man') && cambio('man', 'bg')) css.push('.mx td.manual,.mx td.manual.b1,.mx td.manual.b2{background:' + g('man', 'bg') + '!important}');
+  css.push('.arr.pu{color:' + g('planUp', 'fg') + '}.arr.pd{color:' + g('planDn', 'fg') + '}.dlt.up{color:' + g('chgUp', 'fg') + '}.dlt.dn{color:' + g('chgDn', 'fg') + '}');
+  css.push(off('xmin') ? 'td.x-min{box-shadow:none}' : 'td.x-min{box-shadow:inset 0 -3px 0 ' + g('xmin', 'fg') + '}', off('xmax') ? 'td.x-max{box-shadow:none}' : 'td.x-max{box-shadow:inset 0 3px 0 ' + g('xmax', 'fg') + '}');
+  /* elementos desactivados: se quita su color (los símbolos desactivados simplemente no se dibujan) */
+  var clr = { hi: '.cmp td.hi,.mx td.hi,.cmp tr:hover td.hi', lo: '.cmp td.lo,.mx td.lo,.cmp tr:hover td.lo', semOk: 'td.sem-ok', semAm: 'td.sem-am', semRo: 'td.sem-ro', b1: '.mx td.b1,.mx tr:hover td.b1', b2: '.mx td.b2,.mx tr:hover td.b2', nd: '.cmp td.nd,.cmp tr:hover td.nd', na: '.mx td.na,.cmp td.na', man: '.mx td.manual,.mx td.manual.b1,.mx td.manual.b2' };
+  Object.keys(clr).forEach(function (id) { if (off(id)) css.push(clr[id] + '{background:transparent!important}'); });
+  if (off('esc')) css.push('td.esc,.mx td.esc,.cmp td.esc{background:transparent!important;color:inherit!important}td.esc .price{color:inherit}');
+  if (off('na')) css.push('.na-b{visibility:hidden}');
   var el = document.getElementById('cond');
   if (!el) { el = document.createElement('style'); el.id = 'cond'; document.head.append(el); }
   el.textContent = css.join('\n');
@@ -4114,7 +4124,7 @@ function stylesCond(x) {
   var seguro = function (t) { return String(t).replace(/["&<>]/g, ''); };
   function rgb(c) { return 'FF' + c.slice(1).toUpperCase(); }
   [['<fgColor rgb="FFF8CBAD"/>', 'hi'], ['<fgColor rgb="FFC6EFCE"/>', 'lo'], ['<fgColor rgb="FFFFFF00"/>', 'esc'], ['<fgColor rgb="FFD5DAE2"/>', 'na'], ['<fgColor rgb="FF0F2A5A"/>', 'hdr'], ['<fgColor rgb="FF4CD35A"/>', 'pLo'], ['<fgColor rgb="FFF0443A"/>', 'pHi']].forEach(function (p) {
-    x = x.split(p[0]).join('<fgColor rgb="' + rgb(XL(p[1])) + '"/>');
+    if (XL(p[1])) x = x.split(p[0]).join('<fgColor rgb="' + rgb(XL(p[1])) + '"/>');
   });
   return x.split('0.00&quot; ↑&quot;').join('0.00&quot; ' + seguro(XSIM('planUp')) + '&quot;').split('0.00&quot; ↓&quot;').join('0.00&quot; ' + seguro(XSIM('planDn')) + '&quot;');
 }
@@ -4137,8 +4147,8 @@ function condColorInp(valor, defecto, onSet) {
   return wrap;
 }
 function condMuestra(m, w, sp) {
-  var bg = sp.bg !== undefined || sp.bgKey ? condGet(w, sp.id, 'bg') : '', fg = sp.fg !== undefined || sp.fgKey ? condGet(w, sp.id, 'fg') : '';
-  var sym = sp.sim !== undefined ? condSim(w, sp.id) : '';
+  var bg = sp.bg !== undefined || sp.bgKey ? condGetRaw(w, sp.id, 'bg') : '', fg = sp.fg !== undefined || sp.fgKey ? condGetRaw(w, sp.id, 'fg') : '';
+  var sym = sp.sim !== undefined ? condSimRaw(w, sp.id) : '';
   var flecha = !sp.ej && /(Up|Dn)$/.test(sp.id), linea = sp.id === 'xmin' || sp.id === 'xmax';
   m.style.background = flecha || linea ? '' : bg; m.style.color = fg || '';
   var txt = linea ? '━━━' : flecha ? sym : sp.id === 'na' ? sym : (sp.ej || '') + (sym ? ' ' + sym : '');
@@ -4152,12 +4162,16 @@ function condFilaBase(w, sp) {
   if (!sinBg) celdaBg.append(condColorInp((w === 'web' && sp.bgKey) ? S.tema[sp.bgKey] : (S.cond[w].el[sp.id] || {}).bg, condDef(sp, 'bg'), function (v) { condSet(w, sp.id, 'bg', v); condMuestra(m, w, sp); condGuardar(); })); else celdaBg.append(h('span', { class: 'muted' }, '—'));
   if (!sinFg) celdaFg.append(condColorInp((w === 'web' && sp.fgKey) ? S.tema[sp.fgKey] : (S.cond[w].el[sp.id] || {}).fg, condDef(sp, 'fg'), function (v) { condSet(w, sp.id, 'fg', v); condMuestra(m, w, sp); condGuardar(); })); else celdaFg.append(h('span', { class: 'muted' }, '—'));
   if (sp.sim !== undefined) {
-    var i = h('input', { type: 'text', value: condSim(w, sp.id), maxlength: 8, size: 4, 'aria-label': 'Símbolo de ' + sp.n, style: 'min-height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px;text-align:center;background:var(--surface);color:var(--ink)' });
+    var i = h('input', { type: 'text', value: condSimRaw(w, sp.id), maxlength: 8, size: 4, 'aria-label': 'Símbolo de ' + sp.n, style: 'min-height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px;text-align:center;background:var(--surface);color:var(--ink)' });
     i.addEventListener('input', function () { var o = S.cond[w].el[sp.id] || (S.cond[w].el[sp.id] = {}); o.sim = i.value; condMuestra(m, w, sp); condGuardar(); });
     celdaSim.append(i);
   } else celdaSim.append(h('span', { class: 'muted' }, '—'));
   var rs = h('button', { class: 'btn sm', type: 'button', title: 'Volver al valor original', onclick: function () { condReset(w, sp.id); condGuardar(true); renderCond(); } }, 'Original');
-  tr.append(h('td', null, sp.n), h('td', null, m), celdaBg, celdaFg, celdaSim, h('td', null, rs));
+  var act = h('input', { type: 'checkbox', checked: condOff(w, sp.id) ? null : true, 'aria-label': 'Activar ' + sp.n, title: 'Activo: se aplica. Apagado: se deja de usar' });
+  if (sp.id === 'hdr') { act.checked = true; act.disabled = true; act.title = 'El encabezado siempre está activo'; }
+  tr.style.opacity = condOff(w, sp.id) ? '.5' : '';
+  act.addEventListener('change', function () { condSetOff(w, sp.id, !act.checked); tr.style.opacity = act.checked ? '' : '.5'; condGuardar(true); });
+  tr.append(h('td', null, act), h('td', null, sp.n), h('td', null, m), celdaBg, celdaFg, celdaSim, h('td', null, rs));
   return tr;
 }
 function condReglaUI(w, r, i) {
@@ -4199,7 +4213,7 @@ function renderCond() {
   var info = h('p', { class: 'small muted', style: 'margin:8px 0 0;max-width:80ch' }, web
     ? 'Web: lo que ves en las pantallas (Control de precios y Competencia). Los cambios se aplican al instante.'
     : 'Excel: lo que sale en las imágenes estilo Excel (pestaña Resumen WhatsApp, las que copias y las que envía el bot) y en el archivo .xlsx que descargas. El .xlsx usa los colores y flechas base; los condicionales nuevos se ven en las imágenes.');
-  var t = h('table', { class: 'cd-t' }, h('thead', null, h('tr', null, ['Elemento', 'Muestra', 'Fondo', 'Letra', 'Símbolo', ''].map(function (x) { return h('th', null, x); }))));
+  var t = h('table', { class: 'cd-t' }, h('thead', null, h('tr', null, ['Activo', 'Elemento', 'Muestra', 'Fondo', 'Letra', 'Símbolo', ''].map(function (x) { return h('th', null, x); }))));
   var tb = h('tbody'); COND_EL[w].forEach(function (sp) { tb.append(condFilaBase(w, sp)); }); t.append(tb);
   var reg = h('div', { class: 'stack', style: 'gap:10px' });
   S.cond[w].reglas.forEach(function (r, i) { reg.append(condReglaUI(w, r, i)); });
@@ -4214,9 +4228,9 @@ function renderCond() {
   } }, 'Restablecer ' + (web ? 'Web' : 'Excel'));
   box.append(
     h('div', { class: 'card', style: 'padding:var(--s4)' }, seg, info),
-    h('div', { class: 'card', style: 'padding:var(--s4);overflow:auto' }, h('h3', { style: 'margin:0 0 4px' }, 'Colores, íconos y símbolos actuales'), h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'Cambia el fondo, el color de la letra o el símbolo de cada elemento. «×» deja el color original; «Original» restablece la fila.'), t),
+    h('div', { class: 'card', style: 'padding:var(--s4);overflow:auto' }, h('h3', { style: 'margin:0 0 4px' }, 'Colores, íconos y símbolos actuales'), h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'Cambia el fondo, la letra o el símbolo de cada elemento. Quita la marca de «Activo» para dejar de usar un elemento sin perder su configuración. «×» deja el color original; «Original» restablece la fila.'), t),
     h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 4px' }, 'Condicionales nuevos'),
-      h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Cada regla se evalúa sobre el precio de cada celda. Si varias se cumplen, las de más abajo mandan sobre las de arriba. Se guardan en la base y las ve también el bot.'), reg,
+      h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Cada regla se evalúa sobre el precio de cada celda. Desmarca «Activo» para apagarla sin borrarla o usa «Eliminar» si ya no la necesitas. Si varias se cumplen, las de más abajo mandan sobre las de arriba. Se guardan en la base y las ve también el bot.'), reg,
       h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' }, add, rest)));
 }
 

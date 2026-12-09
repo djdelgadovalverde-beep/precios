@@ -77,7 +77,7 @@ function getCheckin() {
 
 // ---------- Vista compartida (preferencias de la página: réplicas, grupos y columnas visibles, colores, rango). Una sola fila; la leen todos los navegadores y el bot ----------
 var SH_VISTA = 'VISTA', HEAD_VISTA = ['Clave', 'Datos', 'Usuario', 'Registrado'];
-function saveVista(datos) {
+function saveVistaCompartida(datos) {
   try {
     if (typeof datos !== 'string' || datos.length > 200000) throw new Error('Vista no válida.');
     JSON.parse(datos);
@@ -86,11 +86,67 @@ function saveVista(datos) {
     return { ok: true };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
-function getVista() {
+function getVistaCompartida() {
   try {
     var sh = ss_().getSheetByName(SH_VISTA);
     if (!sh || sh.getLastRow() < 2) return { ok: true, datos: null };
     var r = sh.getRange(2, 1, 1, 4).getValues()[0];
     return { ok: true, datos: String(r[1] || ''), registrado: String(r[3] || '') };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
+
+// ---------- Check-in por día (para «Ingreso y jornada»): una fila por día con todas las visitas de ese día ----------
+// Cada visita: [empleado, regional, ciudad, punto de venta, red, entrada (seg. del día), salida (seg. del día), 1 si el sistema cerró el check-out]
+var SH_CHKDIAS = 'CHECKIN_DIAS', HEAD_CHKDIAS = ['Fecha', 'Datos', 'Usuario', 'Registrado'];
+function saveCheckinDias(datos) {
+  try {
+    if (typeof datos !== 'string' || datos.length > 8000000) throw new Error('Check-in no válido.');
+    var filas = JSON.parse(datos);
+    if (!Array.isArray(filas)) throw new Error('Check-in no válido.');
+    var porDia = {};
+    filas.forEach(function (r) {
+      if (!Array.isArray(r) || !/^\d{4}-\d{2}-\d{2}$/.test(String(r[0]))) return;
+      (porDia[r[0]] = porDia[r[0]] || []).push(r.slice(1, 9));
+    });
+    var dias = Object.keys(porDia);
+    if (!dias.length) throw new Error('El informe no trae visitas con fecha.');
+    return withLock_(function () {
+      var sh = sheet_(SH_CHKDIAS, HEAD_CHKDIAS), last = sh.getLastRow(), tabla = {};
+      if (last > 1) sh.getRange(2, 1, last - 1, 4).getValues().forEach(function (f) { if (f[0]) tabla[String(f[0])] = f; });
+      var ahora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'), nuevos = 0, actualizados = 0, iguales = 0;
+      dias.forEach(function (d) {
+        var ant = tabla[d], antN = 0;
+        if (ant) { try { antN = JSON.parse(String(ant[1])).length; } catch (e) { antN = 0; } }
+        if (ant && porDia[d].length < antN) { iguales++; return; }   // ya hay un informe más completo de ese día
+        if (ant) actualizados++; else nuevos++;
+        tabla[d] = [d, JSON.stringify(porDia[d]), usuario_(), ahora];
+      });
+      var orden = Object.keys(tabla).sort();
+      sh.getRange(2, 1, orden.length, 4).setValues(orden.map(function (k) { return tabla[k]; }));
+      return { ok: true, dias: dias.length, nuevos: nuevos, actualizados: actualizados, conservados: iguales, visitas: filas.length };
+    });
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function getCheckinDias() {
+  try {
+    var sh = ss_().getSheetByName(SH_CHKDIAS);
+    if (!sh || sh.getLastRow() < 2) return { ok: true, filas: [], registrado: '' };
+    var filas = [], reg = '';
+    sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().forEach(function (f) {
+      var arr; try { arr = JSON.parse(String(f[1])); } catch (e) { return; }
+      arr.forEach(function (r) { filas.push([String(f[0])].concat(r)); });
+      if (String(f[3]) > reg) reg = String(f[3]);
+    });
+    return { ok: true, filas: filas, registrado: reg };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function borrarCheckinDias() {
+  try {
+    return withLock_(function () {
+      var sh = ss_().getSheetByName(SH_CHKDIAS);
+      if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent();
+      return { ok: true };
+    });
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
