@@ -4434,7 +4434,7 @@ function extremos(row) {
 }
 function cell(row, sub, first) {
   var td = cell0(row, sub, first), c = row.c[sub];
-  if (c && S.cond.web.reglas.length) { var pl = row.c[SUB_PLAN], rs = condAplicables('web', { v: c.v, plan: pl ? pl.v : null, pv: c.pv, ref: null, marca: row.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
+  if (c && S.cond.web.reglas.length) { var pl = row.c[SUB_PLAN], rs = condAplicables('web', { v: c.v, plan: pl ? pl.v : null, pv: c.pv, ref: null, avg: condProm(row.c), marca: row.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
   if (!c || sub === SUB_PLAN || sub === SUB_PROM || c.inh) return td;
   var ex = extremos(row);
   if (S.tema.minmax && ex.ok) { if (Math.abs(c.v - ex.min) < 0.004) { td.classList.add('x-min'); td.title = (td.title || '') + '\nPrecio más bajo del SKU'; } else if (Math.abs(c.v - ex.max) < 0.004) { td.classList.add('x-max'); td.title = (td.title || '') + '\nPrecio más alto del SKU'; } }
@@ -4919,7 +4919,7 @@ function cmpTsv() {
 
 function cmpCell(g, row, sub, first) {
   var td = cmpCell0(g, row, sub, first), c = cmpCelda(g, row.k, sub);
-  if (c && S.cond.web.reglas.length) { var sk = S.data.comp.skus[row.k], rs = condAplicables('web', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, marca: sk.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
+  if (c && S.cond.web.reglas.length) { var sk = S.data.comp.skus[row.k], rs = condAplicables('web', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, avg: condProm(sk.cel), marca: sk.m, sub: sub }); if (rs.length) condPintarTd(td, rs); }
   return td;
 }
 function cmpCell0(g, row, sub, first) {
@@ -5047,7 +5047,7 @@ function waCelda(g, row, sk, sub) {
   var bg = id ? XL(id) : '', fg = id ? XL(id, 'fg') : '';
   var arr = '', ar = null;
   if (sk.m === 'CN' && sk.plan != null) { var d = Math.round(c.v * 100) - Math.round(sk.plan * 100); if (d >= S.planMin && d > 0) ar = 'planUp'; else if (-d >= S.planMin && d < 0) ar = 'planDn'; }
-  var rs = condAplicables('xls', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, marca: sk.m, sub: sub }), neg = false, antes = '', desp = '';
+  var rs = condAplicables('xls', { v: c.v, plan: sk.plan, pv: c.pv, ref: c.ref ? c.ref[S.cmpModo] : null, avg: condProm(sk.cel), marca: sk.m, sub: sub }), neg = false, antes = '', desp = '';
   rs.forEach(function (r) { if (r.bg) bg = r.bg; if (r.fg) fg = r.fg; if (r.neg) neg = true; if (r.sim) { if (r.pos === 'antes') antes += r.sim + ' '; else desp += ' ' + r.sim; } });
   var parts = [antes + waComa(c.v)];
   if (ar) parts.push(h('span', { style: XL(ar, 'fg') ? 'color:' + XL(ar, 'fg') : '' }, ' ' + XSIM(ar)));
@@ -5103,7 +5103,7 @@ function waTablaPlan(gs, subs) {
     r.difs.forEach(function (d, i) {
       var bg = d == null || d === 0 ? '' : XL(d < 0 ? 'pLo' : 'pHi'), fg = d == null || d === 0 ? '' : XL(d < 0 ? 'pLo' : 'pHi', 'fg'), neg = false, antes = '', desp = '';
       var c2 = d == null ? null : cmpCelda(r.g, r.f[0], subs[i].id);
-      if (c2) condAplicables('xls', { v: c2.v, plan: r.sk.plan, pv: c2.pv, ref: null, marca: r.sk.m, sub: subs[i].id }).forEach(function (q) { if (q.bg) bg = q.bg; if (q.fg) fg = q.fg; if (q.neg) neg = true; if (q.sim) { if (q.pos === 'antes') antes += q.sim + ' '; else desp += ' ' + q.sim; } });
+      if (c2) condAplicables('xls', { v: c2.v, plan: r.sk.plan, pv: c2.pv, ref: null, avg: condProm(r.sk.cel), marca: r.sk.m, sub: subs[i].id }).forEach(function (q) { if (q.bg) bg = q.bg; if (q.fg) fg = q.fg; if (q.neg) neg = true; if (q.sim) { if (q.pos === 'antes') antes += q.sim + ' '; else desp += ' ' + q.sim; } });
       tr.append(waTd(d == null ? '' : antes + waDinero(d / 100) + desp, 'text-align:right;' + (bg ? 'background:' + bg + ';' : '') + (fg ? 'color:' + fg + ';' : '') + (neg ? 'font-weight:700;' : '')));
     });
     tb.append(tr);
@@ -6671,7 +6671,7 @@ var COND_EL = {
     { id: 'txtDn', n: 'Ícono en el texto del resumen: bajó', ej: '', sim: '⬇️' }
   ]
 };
-var COND_CAMPOS = [['precio', 'el precio ($)'], ['difplan', 'la diferencia vs plan promocional ($)'], ['difayer', 'la diferencia vs relevo anterior ($)'], ['difcomp', 'la diferencia vs competencia (%)'], ['difcompUsd', 'la diferencia vs competencia ($)']];
+var COND_CAMPOS = [['precio', 'el precio ($)'], ['difplan', 'la diferencia vs plan promocional ($)'], ['difayer', 'la diferencia vs relevo anterior ($)'], ['difcomp', 'la diferencia vs competencia (%)'], ['difcompUsd', 'la diferencia vs competencia ($)'], ['promedio', 'el precio promedio del SKU ($)'], ['difprom', 'la diferencia vs el precio promedio del SKU ($)'], ['difpromPct', 'la diferencia vs el precio promedio del SKU (%)']];
 var COND_OPS = [['>', 'es mayor que'], ['>=', 'es mayor o igual a'], ['<', 'es menor que'], ['<=', 'es menor o igual a'], ['=', 'es igual a'], ['!=', 'es distinto de'], ['entre', 'está entre']];
 S.cond = { web: { el: {}, reglas: [] }, xls: { el: {}, reglas: [] } };
 var COND_UI = { w: 'web' };
@@ -6740,7 +6740,15 @@ function condValorCampo(campo, x) {
   if (campo === 'difayer') return x.pv == null ? null : r2(x.v - x.pv);
   if (campo === 'difcomp') return x.ref ? Math.round((x.v / x.ref - 1) * 1000) / 10 : null;
   if (campo === 'difcompUsd') return x.ref ? r2(x.v - x.ref) : null;
+  if (campo === 'promedio') return x.avg == null ? null : r2(x.avg);
+  if (campo === 'difprom') return x.avg == null ? null : r2(x.v - x.avg);
+  if (campo === 'difpromPct') return x.avg ? Math.round((x.v / x.avg - 1) * 1000) / 10 : null;
   return null;
+}
+/** Precio promedio de un SKU entre las subcadenas que tienen precio. */
+function condProm(celdas) {
+  var t = 0, n = 0; Object.keys(celdas || {}).forEach(function (k) { var c = celdas[k]; if (c && c.v != null && isFinite(c.v) && k !== SUB_PLAN && k !== SUB_PROM) { t += c.v; n++; } });
+  return n ? t / n : null;
 }
 function condCumple(r, x) {
   if (!r.on) return false;
