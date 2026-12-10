@@ -150,3 +150,21 @@ function borrarCheckinDias() {
     });
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
+
+/** Locales (PDV normalizados) que ya tienen alguna encuesta ese día (precios cargados o encuesta en blanco real; no cuenta la marca automática del check-in). */
+function getPdvsConEncuesta(ymd) {
+  try {
+    var y = Number(ymd); if (!(y > 0)) return { ok: true, pdvs: [] };
+    var tiene = {}, mk = Math.floor(y / 100);
+    listMonths_().forEach(function (m) {
+      if (m.key !== mk) return;
+      readMesRaw_(m).forEach(function (r) { if (r[0] === y && r[2]) tiene[normPdv_(r[2])] = 1; });
+    });
+    var vsh = sheet_(SH_VAC, HEAD_VAC), last = vsh.getLastRow();
+    if (last > 1) vsh.getRange(2, 1, last - 1, HEAD_VAC.length).getValues().forEach(function (r) {
+      if (String(r[0]).indexOf('CHK|') === 0) return;
+      if (Number(r[2]) * 10000 + Number(r[3]) * 100 + Number(r[4]) === y && r[7]) tiene[normPdv_(r[7])] = 1;
+    });
+    return { ok: true, pdvs: Object.keys(tiene) };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+}

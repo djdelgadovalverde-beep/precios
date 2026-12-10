@@ -24,13 +24,19 @@ i = html.rindex('boot();\n})();')
 PPAPP_EXTRA = r'''
   /* Para el bot: por subcadena, los SKU sin precio en la selección actual y los asesores con check-in abierto en ella */
   pendientesSinPrecio: function () {
-    var out = []; if (!S.data || S.data.vacio) return out; var mat = S.data.matriz || [];
-    SUBS_ASE.forEach(function (sub) {
-      var falt = faltantesDe(sub, 'control');
-      var ases = asesoresDe(sub).map(function (x) { var e = S.ecm[x.emp] || {}, nm = String(e.nombre || '').split(' ').slice(-1)[0].toLowerCase().replace(/^./, function (m) { return m.toUpperCase(); }); return { emp: x.emp, nombre: nm, tel: telDigitos(e.tel), pdv: x.pdv || '' }; }).filter(function (a) { return a.tel; });
-      out.push({ sub: sub, falt: falt.map(function (f) { return f.s; }), ningun: mat.length > 0 && mat.every(function (r) { return !r.c[sub]; }), ases: ases });
+    var out = []; if (!S.data || S.data.vacio) return Promise.resolve(out); var mat = S.data.matriz || [];
+    function npdv(t) { return String(t || '').toUpperCase().replace(/[ÁÀÄ]/g, 'A').replace(/[ÉÈË]/g, 'E').replace(/[ÍÌÏ]/g, 'I').replace(/[ÓÒÖ]/g, 'O').replace(/[ÚÙÜ]/g, 'U').replace(/Ñ/g, 'N').replace(/[^A-Z0-9]/g, ''); }
+    var ymd = S.checkin && S.checkin.dia ? Number(String(S.checkin.dia).replace(/-/g, '')) : 0;
+    /* locales que YA tienen encuesta hoy: a sus asesores no se les pide levantar precios */
+    return (ymd ? api('getPdvsConEncuesta', ymd) : Promise.resolve({ ok: false })).then(function (r) { return r && r.ok ? r.pdvs : null; }, function () { return null; }).then(function (hechos) {
+      var con = {}; (hechos || []).forEach(function (k) { con[k] = 1; });
+      SUBS_ASE.forEach(function (sub) {
+        var falt = faltantesDe(sub, 'control');
+        var ases = asesoresDe(sub).filter(function (x) { return !hechos || !x.pdv || !con[npdv(x.pdv)]; }).map(function (x) { var e = S.ecm[x.emp] || {}, nm = String(e.nombre || '').split(' ').slice(-1)[0].toLowerCase().replace(/^./, function (m) { return m.toUpperCase(); }); return { emp: x.emp, nombre: nm, tel: telDigitos(e.tel), pdv: x.pdv || '' }; }).filter(function (a) { return a.tel; });
+        out.push({ sub: sub, falt: falt.map(function (f) { return f.s; }), ningun: mat.length > 0 && mat.every(function (r) { return !r.c[sub]; }), ases: ases, filtrado: !!hechos });
+      });
+      return out;
     });
-    return out;
   }'''
 
 html = html[:i] + 'boot();\nwindow.PPApp = { S: S, h: h, $: $, api: api, setTab: setTab, loadData: loadData, renderAll: renderAll, selDash: selDash, savePrefs: savePrefs, loadXlsx: loadXlsx,' + PPAPP_EXTRA + ' };\n})();' + html[i + len('boot();\n})();'):]
