@@ -515,7 +515,7 @@ td.esc,.mx td.esc,.cmp td.esc{background:#FFF59D!important;color:#3b3200}td.esc 
     <button class="tab" role="tab" id="tab-ing" aria-controls="p-ing" aria-selected="false" data-tab="ing">Ingreso y jornada</button>
     <button class="tab" role="tab" id="tab-locales" aria-controls="p-locales" aria-selected="false" data-tab="locales">Locales</button>
     <button class="tab" role="tab" id="tab-cargas" aria-controls="p-cargas" aria-selected="false" data-tab="cargas">Cargas de datos</button>
-    <button class="tab" role="tab" id="tab-cond" aria-controls="p-cond" aria-selected="false" data-tab="cond">Condicionales</button>
+    <button class="tab" role="tab" id="tab-cond" aria-controls="p-cond" aria-selected="false" data-tab="cond">Ajustes</button>
   </div>
 </header>
 
@@ -1308,7 +1308,7 @@ function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; 
 function tick() { return new Promise(function (r) { setTimeout(r, 30); }); }
 var SUB_PLAN = 'PLAN PROMOCIONAL', SUB_PROM = 'PROMEDIO';
 
-var S = { base: 0, rep: ['ROSADO'], visto: {}, rev: null, init: null, sel: { anios: [], meses: [], dias: [] }, data: null, marca: '', q: '', bucket: '', tab: 'control', cmpModo: 'a', cmpAll: false, cmpGrp: {}, cmpSub: {}, planMin: 50,
+var S = { base: 0, rep: ['ROSADO'], visto: {}, rev: null, init: null, sel: { anios: [], meses: [], dias: [] }, data: null, marca: '', q: '', bucket: '', tab: 'control', cmpModo: 'a', cmpAll: false, cmpGrp: {}, cmpSub: {}, planMin: 50, notif: { cmp: true, dias: true, plan: true },
   hide: {}, verSin: false, soloDif: false, rf: { plan: false, alerta: false, cambio: false, fuera: false, sinCopias: false }, req: 0, openMs: null, parsed: null, fileName: '' };
 
 /* ---------- Vista personalizada: se recuerda en este navegador ---------- */
@@ -1325,11 +1325,12 @@ function loadPrefs() {
     if (p.cmpGrp) S.cmpGrp = p.cmpGrp;
     if (p.cmpSub) S.cmpSub = p.cmpSub;
     if (p.planMin != null && isFinite(p.planMin)) S.planMin = Math.max(0, Math.min(500, Math.round(+p.planMin)));
+    if (p.notif) ['cmp', 'dias', 'plan'].forEach(function (k) { if (p.notif[k] != null) S.notif[k] = !!p.notif[k]; });
     if (p.verSin != null) S.verSin = !!p.verSin;
     if (p.soloDif != null) S.soloDif = !!p.soloDif;
   } catch (e) { /* el navegador puede bloquear el almacenamiento: la vista simplemente no se recuerda */ }
 }
-function prefsObj() { return { hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif }; }
+function prefsObj() { return { hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, notif: S.notif, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif }; }
 function guardarLocal() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefsObj())); } catch (e) { /* sin almacenamiento */ } }
 function savePrefs() { guardarLocal(); pushVista(); }
 /* ---------- Vista compartida en la base: lo que configuras aquí lo ve también el bot y cualquier otro navegador ---------- */
@@ -1868,7 +1869,8 @@ var CMP_MODO_TXT = { a: 'promedio de la competencia', mn: 'competidor más barat
 var CMP = { det: null, detS: null };
 /** Insight en texto: cómo se movieron los precios frente al relevo anterior (ayer), en total y por cadena. */
 function cmpAyer(gs, subs) {
-  var host = $('#cmpAyer'); if (!host) return; host.replaceChildren();
+  var vis = $('#cmpAyer'); if (vis) { vis.replaceChildren(); vis.hidden = true; }
+  var host = document.createElement('div');   /* el resumen ya no se muestra aquí: solo alimenta la pestaña Resumen WhatsApp */
   S.wa = { ayer: '', plan: '' };
   var seen = {}, items = [];
   gs.forEach(function (g) { g.f.forEach(function (f) { var sk = S.data.comp.skus[f[0]]; if (sk && !seen[f[0]]) { seen[f[0]] = 1; items.push({ k: f[0], s: sk.s, m: sk.m, cel: sk.cel, plan: sk.plan }); } }); });
@@ -1876,7 +1878,9 @@ function cmpAyer(gs, subs) {
 }
 /** Control de precios: los mismos dos insights con toda la matriz. */
 function ctlInsight() {
-  var host = $('#ctlIns'); if (!host) return; host.replaceChildren();
+  var host = $('#ctlIns'); if (host) { host.replaceChildren(); host.hidden = true; }
+  return;   /* el resumen ejecutivo vive ahora en «Resumen WhatsApp» */
+  host = document.createElement('div');
   var d = S.data; if (!d || d.vacio || !d.matriz) return;
   var subs = [];
   (d.layout || []).forEach(function (g) { (g.subs || []).forEach(function (x) { if (x.id !== SUB_PLAN && x.id !== SUB_PROM) subs.push({ id: x.id }); }); });
@@ -2506,11 +2510,13 @@ function renderWa() {
   var img1 = h('div', { style: 'display:block;width:max-content;background:#fff;padding:10px' }, f1.t, f1.ley);
   var p2 = waTablaPlan(gs, subs);
   img1.id = 'waImg1'; p2.el.id = 'waImg2';
-  box.append(
+  box.append.apply(box, [
     h('div', { class: 'note' }, 'Fecha: ' + d.fechaTxt + '. Las imágenes son iguales a «Competencia»: mismos grupos, subcadenas y filtros (si cambias algo allá, cambia aquí); el texto es el de los insights de esa pestaña. Pega primero la imagen en WhatsApp y luego el texto como pie o mensaje.'),
-    waBloque('Imagen 1', 'Precios de la cadena', 'Tabla de CN frente a la competencia + variación de hoy contra ayer', img1, f1.n ? '' : 'No hay SKU en los grupos seleccionados.', wa.ayer, 'whatsapp_cadena'),
-    waBloque('Imagen 2', 'Precio vs plan promocional', 'SKU de CN con diferencia contra el plan promocional', p2.el, p2.n ? '' : 'Ningún SKU de CN tiene diferencia contra el plan en esta selección.', wa.plan, 'whatsapp_plan'));
-  var tas = box.querySelectorAll('textarea'); if (tas[0]) tas[0].id = 'waTxt1'; if (tas[1]) tas[1].id = 'waTxt2';
+    h('div', { class: 'note' }, 'Qué precios se notifican: ' + ([S.notif.cmp ? 'comparación' : '', S.notif.dias ? 'días (hoy vs ayer)' : '', S.notif.plan ? 'plan promocional' : ''].filter(Boolean).join(' · ') || 'ninguno') + '. Se cambia en «Ajustes».'),
+    (S.notif.cmp || S.notif.dias) ? waBloque('Imagen 1', 'Precios de la cadena', 'Tabla de CN frente a la competencia' + (S.notif.dias ? ' + variación de hoy contra ayer' : ''), img1, f1.n ? '' : 'No hay SKU en los grupos seleccionados.', S.notif.dias ? wa.ayer : ('PRECIOS DE LA CADENA · CN vs competencia · ' + d.fechaTxt), 'whatsapp_cadena') : null,
+    S.notif.plan ? waBloque('Imagen 2', 'Precio vs plan promocional', 'SKU de CN con diferencia contra el plan promocional', p2.el, p2.n ? '' : 'Ningún SKU de CN tiene diferencia contra el plan en esta selección.', wa.plan, 'whatsapp_plan') : null].filter(Boolean));
+  var tas = box.querySelectorAll('textarea'), vis1 = S.notif.cmp || S.notif.dias;
+  if (vis1 && tas[0]) tas[0].id = 'waTxt1'; if (S.notif.plan && tas[vis1 ? 1 : 0]) tas[vis1 ? 1 : 0].id = 'waTxt2';
   box.setAttribute('data-listo', '1');
 }
 
@@ -4270,6 +4276,28 @@ function condGeneral() {
     h('p', { class: 'small muted', style: 'margin:0 0 10px;max-width:80ch' }, 'Temas, colores base de la página, tamaño de la letra y cuándo se marcan las diferencias. Los cambios se aplican al instante y se guardan en la base.'),
     h('div', { class: 'small', style: 'font-weight:600;margin-bottom:6px' }, 'Temas'), pre, cuerpo);
 }
+/** Ajustes · notificaciones: qué precios entran en el Resumen WhatsApp (y por tanto en lo que envía el bot). */
+function ajusteNotif() {
+  function chk(k, tit, desc) {
+    var i = h('input', { type: 'checkbox', id: 'nt-' + k }); i.checked = !!S.notif[k];
+    i.addEventListener('change', function () { S.notif[k] = i.checked; savePrefs(); renderWa(); });
+    return h('label', { for: 'nt-' + k, style: 'display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer' }, i,
+      h('span', null, h('strong', null, tit), h('span', { class: 'small muted', style: 'display:block' }, desc)));
+  }
+  var inp = h('input', { type: 'number', min: 0, max: 500, step: 1, value: S.planMin, id: 'nt-min', style: 'width:72px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;background:transparent;color:inherit' });
+  inp.addEventListener('change', function () {
+    var v = Math.round(Number(inp.value)); if (!isFinite(v) || v < 0) v = 0; if (v > 500) v = 500; inp.value = v;
+    S.planMin = v; savePrefs(); renderCmpTable(); renderWa();
+  });
+  return h('div', { class: 'card', style: 'padding:var(--s4)' },
+    h('h3', { style: 'margin:0 0 4px' }, 'Notificaciones de precios (Resumen WhatsApp)'),
+    h('p', { class: 'small muted', style: 'margin:0 0 6px;max-width:80ch' }, 'Elige qué precios considera el resumen que se copia y que envía el bot. Se guarda y lo usa también el bot.'),
+    chk('cmp', 'Comparación', 'Tabla de CN frente a la competencia (imagen 1).'),
+    chk('dias', 'Días', 'Variación de hoy contra ayer, como texto de la imagen 1.'),
+    chk('plan', 'Plan promocional', 'CN contra el plan promocional (imagen 2 y su texto).'),
+    h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line)' },
+      h('label', { for: 'nt-min', class: 'small', style: 'font-weight:600' }, 'Mostrar diferencias contra el plan desde'), inp, h('span', { class: 'small muted' }, 'centavos (0 a 500)')));
+}
 function renderCond() {
   var box = $('#condBox'); if (!box) return; box.replaceChildren();
   var w = COND_UI.w, web = w === 'web';
@@ -4293,7 +4321,8 @@ function renderCond() {
     COND_EL[w].forEach(function (sp) { condReset(w, sp.id); }); S.cond[w].reglas = []; condGuardar(true); renderCond();
   } }, 'Restablecer ' + (web ? 'Web' : 'Excel'));
   box.append(
-    h('div', { class: 'card', style: 'padding:var(--s4)' }, seg, info),
+    ajusteNotif(),
+    h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 8px' }, 'Condicionales'), seg, info),
     h('div', { class: 'card', style: 'padding:var(--s4);overflow:auto' }, h('h3', { style: 'margin:0 0 4px' }, 'Colores, íconos y símbolos actuales'), h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'Cambia el fondo, la letra o el símbolo de cada elemento. Quita la marca de «Activo» para dejar de usar un elemento sin perder su configuración. «×» deja el color original; «Original» restablece la fila.'), t),
     web ? condGeneral() : null,
     h('div', { class: 'card', style: 'padding:var(--s4)' }, h('h3', { style: 'margin:0 0 4px' }, 'Condicionales nuevos'),
@@ -4755,7 +4784,7 @@ var HERO = {
   ase: ['Asesores', 'Quién está en el local ahora y el directorio de asesores para llamar o escribir por WhatsApp.'],
   locales: ['Locales', 'Define en qué cadena y subcadena está cada local; al corregirlo se recalcula todo.'],
   ing: ['Ingreso y jornada', 'A qué hora empieza su día cada ECM y cuánto de la jornada pasa dentro de un punto de venta. Se alimenta del informe de check-in que cargas en Cargas de datos.'],
-  cond: ['Condicionales', 'Colores, íconos y símbolos de la web y del Excel, y tus propias reglas (por ejemplo: precio mayor a $50 en rojo).'],
+  cond: ['Ajustes', 'Notificaciones de WhatsApp, colores, íconos y símbolos de la web y del Excel, y tus propias reglas (por ejemplo: precio mayor a $50 en rojo).'],
   cargas: ['Cargas de datos', 'Sube precios, plan promocional, plantilla ECM o check-in; el tipo se detecta solo.']
 };
 function pintarHero(t) { var x = HERO[t] || HERO.control; $('#heroT').textContent = x[0]; $('#heroP').textContent = x[1]; }
