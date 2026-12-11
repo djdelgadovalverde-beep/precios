@@ -2544,6 +2544,34 @@ function openManual(btn, sub, k, nombre, c) {
   if (chk) { chk.checked = !!(c && (c.esc || !c.man)); chk.disabled = !!forzar; }
   var chkBox = chk ? h('div', { style: 'margin:8px 0' }, h('label', { for: 'mnE', style: 'display:flex;gap:8px;align-items:center;font-weight:600' }, chk, 'Es precio escalera'),
     h('div', { class: 'small muted' }, forzar ? 'Cambiar el precio que traen las encuestas solo es posible como precio escalera: reemplaza al de las encuestas en este día (' + (c && c.orig != null ? '' : 'encuestas: ' + money(c.v)) + ').' : 'El precio escalera reemplaza al de las encuestas; sin marcar, solo llena celdas sin precio.')) : null;
+  /* Precio escalera: de las fotos cargadas de este SKU en TITAN se elige cuál muestra el precio escalera y se puede ver */
+  var fotoEsc = c && c.esc && c.foto ? c.foto : '';
+  var fotosBox = null;
+  if (esT) {
+    fotosBox = h('div', { class: 'esc-fotos', style: 'margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px' },
+      h('div', { style: 'font-weight:600' }, 'Foto del precio escalera'),
+      h('div', { class: 'small muted' }, 'Leyendo las fotos cargadas…'));
+    if (fotoEsc) fotosBox.append(h('div', { class: 'small' }, 'Foto guardada: ', h('a', { href: fotoEsc, target: '_blank', rel: 'noopener noreferrer' }, 'ver foto del precio escalera')));
+    api('getDetalleCelda', S.sel, k, sub).then(function (r) {
+      var box = fotosBox.children[1]; if (!box) return;
+      var lista = [];
+      ((r && r.items) || []).forEach(function (i) { (i.f || []).forEach(function (u, n) { lista.push({ u: u, n: n + 1, i: i }); }); });
+      if (!r || !r.ok || !lista.length) { box.textContent = r && r.ok ? 'No hay fotos cargadas de este SKU en ' + sub + ' para las fechas seleccionadas.' : 'No pude leer las fotos.'; return; }
+      var ul = h('ul', { style: 'list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto' });
+      var ninguna = h('input', { type: 'radio', name: 'escFoto', id: 'escF0' }); ninguna.checked = !fotoEsc;
+      ninguna.addEventListener('change', function () { fotoEsc = ''; });
+      ul.append(h('li', { style: 'padding:3px 0' }, h('label', { for: 'escF0', style: 'display:flex;gap:8px;align-items:center' }, ninguna, 'Sin foto elegida')));
+      lista.forEach(function (x, j) {
+        var rd = h('input', { type: 'radio', name: 'escFoto', id: 'escF' + (j + 1) }); rd.checked = fotoEsc === x.u;
+        rd.addEventListener('change', function () { fotoEsc = x.u; });
+        ul.append(h('li', { style: 'padding:3px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+          h('label', { for: 'escF' + (j + 1), style: 'display:flex;gap:8px;align-items:center' }, rd, x.i.pdv + ' · ' + x.i.d + ' · ' + (x.i.p > 0 ? money(x.i.p) : 'sin precio') + ' · foto ' + x.n),
+          h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, 'Ver')));
+      });
+      box.replaceChildren(h('div', { class: 'small muted' }, 'Marca la foto donde se ve el precio escalera y guarda; después podrás verla desde aquí.'), ul);
+    }).catch(function () { var b = fotosBox.children[1]; if (b) b.textContent = 'No pude leer las fotos.'; });
+  }
+  if (chk && fotosBox) { var verF = function () { fotosBox.hidden = !chk.checked; }; chk.addEventListener('change', verF); verF(); }
   var ok = h('button', { class: 'btn primary', type: 'button' }, esT ? 'Guardar precio' : 'Guardar precio');
   var no = c && c.man ? h('button', { class: 'btn', type: 'button' }, c.esc ? 'Quitar precio escalera' : 'Quitar precio manual') : null;
   var yaND = !c && esND(k, sub);
@@ -2560,7 +2588,7 @@ function openManual(btn, sub, k, nombre, c) {
     : 'Si esta subcadena no vende el SKU, márcalo: se mostrará N/D en todos los días sin precio. Si algún día aparece un precio, la marca deja de aplicar desde ese día en adelante.') : null;
   function run(valor, b) {
     var txt = b.textContent; b.disabled = true; b.textContent = 'Guardando…'; err.textContent = '';
-    api('saveManual', d.curDay, sub, k, valor, chk && chk.checked ? 'ESC' : '').then(function (r) {
+    api('saveManual', d.curDay, sub, k, valor, chk && chk.checked ? 'ESC' : '', chk && chk.checked ? fotoEsc : '').then(function (r) {
       if (!r.ok) { b.disabled = false; b.textContent = txt; err.textContent = r.error; return; }
       closeManual(true); loadData();
     }).catch(function (e) { b.disabled = false; b.textContent = txt; err.textContent = 'Falló el guardado: ' + e.message; });
@@ -2597,7 +2625,7 @@ function openManual(btn, sub, k, nombre, c) {
     h('div', { class: 'mn-box', style: 'width:min(720px,100%);max-height:92vh;overflow:auto' },
       h('h3', null, nombre),
       h('div', { class: 'muted small' }, sub + ' · fecha ' + d.curTxt + (d.diasSel > 1 ? ' (último día de la selección; se verá en cualquier selección que incluya ese día)' : '')),
-      h('label', { for: 'mnP', class: 'lbl' }, esT && chk && chk.checked ? 'Precio escalera ($)' : 'Precio manual ($)'), inp, chkBox, err,
+      h('label', { for: 'mnP', class: 'lbl' }, esT && chk && chk.checked ? 'Precio escalera ($)' : 'Precio manual ($)'), inp, chkBox, fotosBox, err,
       h('div', { class: 'mn-f' }, no, h('button', { class: 'btn', type: 'button', onclick: function () { closeManual(); } }, 'Cancelar'), ok),
       ndNota, h('div', { class: 'mn-f', style: 'justify-content:flex-start' }, ndBtn),
       aseBloque(sub, nombre), vis));

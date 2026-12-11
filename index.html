@@ -1352,7 +1352,7 @@ var HEAD_PROMO = ['Key', 'Fecha', 'Año', 'MesNum', 'Mes', 'Dia', 'SkuKey', 'Pre
 var HEAD_CARGAS = ['Fecha de carga', 'Tipo', 'Archivo', 'Filas leídas', 'Nuevas', 'Actualizadas', 'Desde', 'Hasta', 'Usuario'];
 var SH_MARCAS = 'MARCAS_SKU', HEAD_MARCAS = ['SKU', 'Marca'];
 var SH_NOM = 'NOMBRES_SKU', HEAD_NOM = ['SKU', 'Nombre'];
-var SH_MAN = 'PRECIOS_MANUALES', HEAD_MAN = ['Fecha', 'Sub', 'SKU', 'Precio', 'Usuario', 'Registrado', 'Tipo'], SUB_ESC = 'TITAN';
+var SH_MAN = 'PRECIOS_MANUALES', HEAD_MAN = ['Fecha', 'Sub', 'SKU', 'Precio', 'Usuario', 'Registrado', 'Tipo', 'Foto'], SUB_ESC = 'TITAN';
 var SH_ECM = 'ECM', HEAD_ECM = ['ECM', 'NOMBRE', 'TELEFONO', 'SUPERVISOR'];
 var SH_ND = 'NO_DISPONIBLE', HEAD_ND = ['Sub', 'SKU', 'Usuario', 'Registrado'];
 var SH_EMP = 'ENCUESTAS_EMP', HEAD_EMP = ['IdEncuesta', 'Fecha', 'Empleado'];
@@ -1768,20 +1768,21 @@ function saveMarcas(cambios) {
 function readManual_() {
   var sh = ss_().getSheetByName(SH_MAN), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function (r) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(8, Math.max(7, sh.getLastColumn()))).getValues().forEach(function (r) {
     var ymd = Number(String(r[0]).replace(/\D/g, '')), p = Number(r[3]);
-    if (ymd > 20000101 && p > 0) out.push([ymd, String(r[1]), normalizeSku_(r[2]), p, String(r[6]) === 'ESC' ? 1 : 0]);
+    if (ymd > 20000101 && p > 0) out.push([ymd, String(r[1]), normalizeSku_(r[2]), p, String(r[6]) === 'ESC' ? 1 : 0, String(r[7] || '')]);
   });
   return out;
 }
 /** Guarda o quita (precio vacío) el precio manual de un SKU en una subcadena para una fecha. */
-function saveManual(ymd, sub, sku, precio, tipo) {
+function saveManual(ymd, sub, sku, precio, tipo, foto) {
   try {
     ymd = Number(ymd); sub = String(sub || ''); var k = normalizeSku_(sku);
     if (!(ymd > 20000101 && ymd < 21000101)) throw new Error('Fecha inválida.');
     if (SUBS_REALES.indexOf(sub) < 0) throw new Error('Subcadena inválida.');
     if (!k) throw new Error('Falta el SKU.');
     var esc = tipo === 'ESC' ? 'ESC' : '';
+    foto = esc && /^https?:\/\//i.test(String(foto || '')) ? String(foto).slice(0, 500) : '';
     if (esc && sub !== SUB_ESC) throw new Error('El precio escalera solo aplica en ' + SUB_ESC + '.');
     var borrar = precio === '' || precio == null, p = round2_(Number(String(precio).replace(',', '.')));
     if (!borrar && !(p >= MODA_MIN && p <= MODA_MAX)) throw new Error('El precio debe estar entre $' + MODA_MIN + ' y $' + MODA_MAX + '.');
@@ -1794,12 +1795,12 @@ function saveManual(ymd, sub, sku, precio, tipo) {
       rows.forEach(function (r) {
         var same = Number(String(r[0]).replace(/\D/g, '')) === ymd && String(r[1]) === sub && normalizeSku_(r[2]) === k;
         if (!same) { out.push(r); return; }
-        if (!hit && !borrar) { out.push([String(ymd), sub, k, p, usuario_(), stamp, esc]); }
+        if (!hit && !borrar) { out.push([String(ymd), sub, k, p, usuario_(), stamp, esc, foto]); }
         hit = true;
       });
-      if (!hit && !borrar) out.push([String(ymd), sub, k, p, usuario_(), stamp, esc]);
+      if (!hit && !borrar) out.push([String(ymd), sub, k, p, usuario_(), stamp, esc, foto]);
       ensureRows_(sh, out.length + 2);
-      setTextFormat_(sh, 2, Math.max(out.length, 1), [1, 2, 3, 5, 6, 7]);
+      setTextFormat_(sh, 2, Math.max(out.length, 1), [1, 2, 3, 5, 6, 7, 8]);
       if (last >= 2) sh.getRange(2, 1, last - 1, HEAD_MAN.length).clearContent();
       if (out.length) { sh.getRange(2, 1, out.length, HEAD_MAN.length).setValues(out); }
     });
@@ -2567,7 +2568,7 @@ function computeDashboard_(rows, promo, f, copiar, manual, nd) {
   (manual || []).forEach(function (mn) {
     if (!inSel(mn[0]) || !(mn[3] > 0)) return;
     var mk = mn[1] + '|' + mn[2];
-    if (!manualCur[mk] || mn[0] >= manualCur[mk].ymd) manualCur[mk] = { v: mn[3], ymd: mn[0], esc: mn[4] ? 1 : 0 };
+    if (!manualCur[mk] || mn[0] >= manualCur[mk].ymd) manualCur[mk] = { v: mn[3], ymd: mn[0], esc: mn[4] ? 1 : 0, foto: mn[5] || '' };
     if (!skuInfo[mn[2]]) skuInfo[mn[2]] = { k: mn[2], s: nombreSku_(mn[2]), m: marcaDe_(mn[2]) };
   });
   // SKU conocidos (meses leídos y plan) sin ningún precio en la selección
@@ -2618,7 +2619,7 @@ function computeDashboard_(rows, promo, f, copiar, manual, nd) {
       if (mn && (!cur[sub] || mn.esc)) {
         var orig = mn.esc && cur[sub] && !cur[sub].inh ? cur[sub].v : null;
         cur[sub] = { v: mn.v, n: 1, pdvs: 0, lo: mn.v, hi: mn.v, f: [], inh: 0, man: 1, md: fmtYmd_(mn.ymd) };
-        if (mn.esc) { cur[sub].esc = 1; if (orig != null) cur[sub].orig = orig; }
+        if (mn.esc) { cur[sub].esc = 1; if (orig != null) cur[sub].orig = orig; if (mn.foto) cur[sub].foto = mn.foto; }
       }
     });
     var ndHere = [];
@@ -2913,7 +2914,7 @@ function competencia_(matriz, config) {
       if (c.pv != null) x.pv = c.pv;
       if (c.hp) x.hp = 1;
       if (c.man) { x.man = 1; x.md = c.md; }
-      if (c.esc) { x.esc = 1; if (c.orig != null) x.orig = c.orig; }
+      if (c.esc) { x.esc = 1; if (c.orig != null) x.orig = c.orig; if (c.foto) x.foto = c.foto; }
       cel[sub] = x;
     });
     var pl = mx && mx.c[SUB_PLAN], pr = mx && mx.c[SUB_PROM];
@@ -5202,6 +5203,34 @@ function openManual(btn, sub, k, nombre, c) {
   if (chk) { chk.checked = !!(c && (c.esc || !c.man)); chk.disabled = !!forzar; }
   var chkBox = chk ? h('div', { style: 'margin:8px 0' }, h('label', { for: 'mnE', style: 'display:flex;gap:8px;align-items:center;font-weight:600' }, chk, 'Es precio escalera'),
     h('div', { class: 'small muted' }, forzar ? 'Cambiar el precio que traen las encuestas solo es posible como precio escalera: reemplaza al de las encuestas en este día (' + (c && c.orig != null ? '' : 'encuestas: ' + money(c.v)) + ').' : 'El precio escalera reemplaza al de las encuestas; sin marcar, solo llena celdas sin precio.')) : null;
+  /* Precio escalera: de las fotos cargadas de este SKU en TITAN se elige cuál muestra el precio escalera y se puede ver */
+  var fotoEsc = c && c.esc && c.foto ? c.foto : '';
+  var fotosBox = null;
+  if (esT) {
+    fotosBox = h('div', { class: 'esc-fotos', style: 'margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px' },
+      h('div', { style: 'font-weight:600' }, 'Foto del precio escalera'),
+      h('div', { class: 'small muted' }, 'Leyendo las fotos cargadas…'));
+    if (fotoEsc) fotosBox.append(h('div', { class: 'small' }, 'Foto guardada: ', h('a', { href: fotoEsc, target: '_blank', rel: 'noopener noreferrer' }, 'ver foto del precio escalera')));
+    api('getDetalleCelda', S.sel, k, sub).then(function (r) {
+      var box = fotosBox.children[1]; if (!box) return;
+      var lista = [];
+      ((r && r.items) || []).forEach(function (i) { (i.f || []).forEach(function (u, n) { lista.push({ u: u, n: n + 1, i: i }); }); });
+      if (!r || !r.ok || !lista.length) { box.textContent = r && r.ok ? 'No hay fotos cargadas de este SKU en ' + sub + ' para las fechas seleccionadas.' : 'No pude leer las fotos.'; return; }
+      var ul = h('ul', { style: 'list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto' });
+      var ninguna = h('input', { type: 'radio', name: 'escFoto', id: 'escF0' }); ninguna.checked = !fotoEsc;
+      ninguna.addEventListener('change', function () { fotoEsc = ''; });
+      ul.append(h('li', { style: 'padding:3px 0' }, h('label', { for: 'escF0', style: 'display:flex;gap:8px;align-items:center' }, ninguna, 'Sin foto elegida')));
+      lista.forEach(function (x, j) {
+        var rd = h('input', { type: 'radio', name: 'escFoto', id: 'escF' + (j + 1) }); rd.checked = fotoEsc === x.u;
+        rd.addEventListener('change', function () { fotoEsc = x.u; });
+        ul.append(h('li', { style: 'padding:3px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+          h('label', { for: 'escF' + (j + 1), style: 'display:flex;gap:8px;align-items:center' }, rd, x.i.pdv + ' · ' + x.i.d + ' · ' + (x.i.p > 0 ? money(x.i.p) : 'sin precio') + ' · foto ' + x.n),
+          h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, 'Ver')));
+      });
+      box.replaceChildren(h('div', { class: 'small muted' }, 'Marca la foto donde se ve el precio escalera y guarda; después podrás verla desde aquí.'), ul);
+    }).catch(function () { var b = fotosBox.children[1]; if (b) b.textContent = 'No pude leer las fotos.'; });
+  }
+  if (chk && fotosBox) { var verF = function () { fotosBox.hidden = !chk.checked; }; chk.addEventListener('change', verF); verF(); }
   var ok = h('button', { class: 'btn primary', type: 'button' }, esT ? 'Guardar precio' : 'Guardar precio');
   var no = c && c.man ? h('button', { class: 'btn', type: 'button' }, c.esc ? 'Quitar precio escalera' : 'Quitar precio manual') : null;
   var yaND = !c && esND(k, sub);
@@ -5218,7 +5247,7 @@ function openManual(btn, sub, k, nombre, c) {
     : 'Si esta subcadena no vende el SKU, márcalo: se mostrará N/D en todos los días sin precio. Si algún día aparece un precio, la marca deja de aplicar desde ese día en adelante.') : null;
   function run(valor, b) {
     var txt = b.textContent; b.disabled = true; b.textContent = 'Guardando…'; err.textContent = '';
-    api('saveManual', d.curDay, sub, k, valor, chk && chk.checked ? 'ESC' : '').then(function (r) {
+    api('saveManual', d.curDay, sub, k, valor, chk && chk.checked ? 'ESC' : '', chk && chk.checked ? fotoEsc : '').then(function (r) {
       if (!r.ok) { b.disabled = false; b.textContent = txt; err.textContent = r.error; return; }
       closeManual(true); loadData();
     }).catch(function (e) { b.disabled = false; b.textContent = txt; err.textContent = 'Falló el guardado: ' + e.message; });
@@ -5255,7 +5284,7 @@ function openManual(btn, sub, k, nombre, c) {
     h('div', { class: 'mn-box', style: 'width:min(720px,100%);max-height:92vh;overflow:auto' },
       h('h3', null, nombre),
       h('div', { class: 'muted small' }, sub + ' · fecha ' + d.curTxt + (d.diasSel > 1 ? ' (último día de la selección; se verá en cualquier selección que incluya ese día)' : '')),
-      h('label', { for: 'mnP', class: 'lbl' }, esT && chk && chk.checked ? 'Precio escalera ($)' : 'Precio manual ($)'), inp, chkBox, err,
+      h('label', { for: 'mnP', class: 'lbl' }, esT && chk && chk.checked ? 'Precio escalera ($)' : 'Precio manual ($)'), inp, chkBox, fotosBox, err,
       h('div', { class: 'mn-f' }, no, h('button', { class: 'btn', type: 'button', onclick: function () { closeManual(); } }, 'Cancelar'), ok),
       ndNota, h('div', { class: 'mn-f', style: 'justify-content:flex-start' }, ndBtn),
       aseBloque(sub, nombre), vis));

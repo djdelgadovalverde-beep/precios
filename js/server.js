@@ -16,7 +16,7 @@ var HEAD_PROMO = ['Key', 'Fecha', 'Año', 'MesNum', 'Mes', 'Dia', 'SkuKey', 'Pre
 var HEAD_CARGAS = ['Fecha de carga', 'Tipo', 'Archivo', 'Filas leídas', 'Nuevas', 'Actualizadas', 'Desde', 'Hasta', 'Usuario'];
 var SH_MARCAS = 'MARCAS_SKU', HEAD_MARCAS = ['SKU', 'Marca'];
 var SH_NOM = 'NOMBRES_SKU', HEAD_NOM = ['SKU', 'Nombre'];
-var SH_MAN = 'PRECIOS_MANUALES', HEAD_MAN = ['Fecha', 'Sub', 'SKU', 'Precio', 'Usuario', 'Registrado', 'Tipo'], SUB_ESC = 'TITAN';
+var SH_MAN = 'PRECIOS_MANUALES', HEAD_MAN = ['Fecha', 'Sub', 'SKU', 'Precio', 'Usuario', 'Registrado', 'Tipo', 'Foto'], SUB_ESC = 'TITAN';
 var SH_ECM = 'ECM', HEAD_ECM = ['ECM', 'NOMBRE', 'TELEFONO', 'SUPERVISOR'];
 var SH_ND = 'NO_DISPONIBLE', HEAD_ND = ['Sub', 'SKU', 'Usuario', 'Registrado'];
 var SH_EMP = 'ENCUESTAS_EMP', HEAD_EMP = ['IdEncuesta', 'Fecha', 'Empleado'];
@@ -432,20 +432,21 @@ function saveMarcas(cambios) {
 function readManual_() {
   var sh = ss_().getSheetByName(SH_MAN), out = [];
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function (r) {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(8, Math.max(7, sh.getLastColumn()))).getValues().forEach(function (r) {
     var ymd = Number(String(r[0]).replace(/\D/g, '')), p = Number(r[3]);
-    if (ymd > 20000101 && p > 0) out.push([ymd, String(r[1]), normalizeSku_(r[2]), p, String(r[6]) === 'ESC' ? 1 : 0]);
+    if (ymd > 20000101 && p > 0) out.push([ymd, String(r[1]), normalizeSku_(r[2]), p, String(r[6]) === 'ESC' ? 1 : 0, String(r[7] || '')]);
   });
   return out;
 }
 /** Guarda o quita (precio vacío) el precio manual de un SKU en una subcadena para una fecha. */
-function saveManual(ymd, sub, sku, precio, tipo) {
+function saveManual(ymd, sub, sku, precio, tipo, foto) {
   try {
     ymd = Number(ymd); sub = String(sub || ''); var k = normalizeSku_(sku);
     if (!(ymd > 20000101 && ymd < 21000101)) throw new Error('Fecha inválida.');
     if (SUBS_REALES.indexOf(sub) < 0) throw new Error('Subcadena inválida.');
     if (!k) throw new Error('Falta el SKU.');
     var esc = tipo === 'ESC' ? 'ESC' : '';
+    foto = esc && /^https?:\/\//i.test(String(foto || '')) ? String(foto).slice(0, 500) : '';
     if (esc && sub !== SUB_ESC) throw new Error('El precio escalera solo aplica en ' + SUB_ESC + '.');
     var borrar = precio === '' || precio == null, p = round2_(Number(String(precio).replace(',', '.')));
     if (!borrar && !(p >= MODA_MIN && p <= MODA_MAX)) throw new Error('El precio debe estar entre $' + MODA_MIN + ' y $' + MODA_MAX + '.');
@@ -458,12 +459,12 @@ function saveManual(ymd, sub, sku, precio, tipo) {
       rows.forEach(function (r) {
         var same = Number(String(r[0]).replace(/\D/g, '')) === ymd && String(r[1]) === sub && normalizeSku_(r[2]) === k;
         if (!same) { out.push(r); return; }
-        if (!hit && !borrar) { out.push([String(ymd), sub, k, p, usuario_(), stamp, esc]); }
+        if (!hit && !borrar) { out.push([String(ymd), sub, k, p, usuario_(), stamp, esc, foto]); }
         hit = true;
       });
-      if (!hit && !borrar) out.push([String(ymd), sub, k, p, usuario_(), stamp, esc]);
+      if (!hit && !borrar) out.push([String(ymd), sub, k, p, usuario_(), stamp, esc, foto]);
       ensureRows_(sh, out.length + 2);
-      setTextFormat_(sh, 2, Math.max(out.length, 1), [1, 2, 3, 5, 6, 7]);
+      setTextFormat_(sh, 2, Math.max(out.length, 1), [1, 2, 3, 5, 6, 7, 8]);
       if (last >= 2) sh.getRange(2, 1, last - 1, HEAD_MAN.length).clearContent();
       if (out.length) { sh.getRange(2, 1, out.length, HEAD_MAN.length).setValues(out); }
     });
@@ -1231,7 +1232,7 @@ function computeDashboard_(rows, promo, f, copiar, manual, nd) {
   (manual || []).forEach(function (mn) {
     if (!inSel(mn[0]) || !(mn[3] > 0)) return;
     var mk = mn[1] + '|' + mn[2];
-    if (!manualCur[mk] || mn[0] >= manualCur[mk].ymd) manualCur[mk] = { v: mn[3], ymd: mn[0], esc: mn[4] ? 1 : 0 };
+    if (!manualCur[mk] || mn[0] >= manualCur[mk].ymd) manualCur[mk] = { v: mn[3], ymd: mn[0], esc: mn[4] ? 1 : 0, foto: mn[5] || '' };
     if (!skuInfo[mn[2]]) skuInfo[mn[2]] = { k: mn[2], s: nombreSku_(mn[2]), m: marcaDe_(mn[2]) };
   });
   // SKU conocidos (meses leídos y plan) sin ningún precio en la selección
@@ -1282,7 +1283,7 @@ function computeDashboard_(rows, promo, f, copiar, manual, nd) {
       if (mn && (!cur[sub] || mn.esc)) {
         var orig = mn.esc && cur[sub] && !cur[sub].inh ? cur[sub].v : null;
         cur[sub] = { v: mn.v, n: 1, pdvs: 0, lo: mn.v, hi: mn.v, f: [], inh: 0, man: 1, md: fmtYmd_(mn.ymd) };
-        if (mn.esc) { cur[sub].esc = 1; if (orig != null) cur[sub].orig = orig; }
+        if (mn.esc) { cur[sub].esc = 1; if (orig != null) cur[sub].orig = orig; if (mn.foto) cur[sub].foto = mn.foto; }
       }
     });
     var ndHere = [];
@@ -1577,7 +1578,7 @@ function competencia_(matriz, config) {
       if (c.pv != null) x.pv = c.pv;
       if (c.hp) x.hp = 1;
       if (c.man) { x.man = 1; x.md = c.md; }
-      if (c.esc) { x.esc = 1; if (c.orig != null) x.orig = c.orig; }
+      if (c.esc) { x.esc = 1; if (c.orig != null) x.orig = c.orig; if (c.foto) x.foto = c.foto; }
       cel[sub] = x;
     });
     var pl = mx && mx.c[SUB_PLAN], pr = mx && mx.c[SUB_PROM];
