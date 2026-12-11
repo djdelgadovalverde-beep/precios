@@ -6398,6 +6398,20 @@ function telDigitos(t) {
   if (d.charAt(0) === '0') return '593' + d.slice(1);
   return d.length === 9 ? '593' + d : d;
 }
+/* ---- WhatsApp enviado: el asesor se oculta 30 min; si pasado ese tiempo sigue en el local (sin check-out) vuelve a aparecer ---- */
+var WA_ENV_KEY = 'precios.waEnviado', WA_OCULTO_MIN = 30;
+function waEnvLeer() { try { var o = JSON.parse(localStorage.getItem(WA_ENV_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function waEnvKey(emp, pdv) { return String(emp || '') + '|' + String(pdv || ''); }
+function waEnvMarcar(emp, pdv) {
+  var o = waEnvLeer(), now = Date.now();
+  Object.keys(o).forEach(function (k) { if (now - o[k] > WA_OCULTO_MIN * 60000) delete o[k]; });
+  o[waEnvKey(emp, pdv)] = now;
+  try { localStorage.setItem(WA_ENV_KEY, JSON.stringify(o)); } catch (e) { /* sin almacenamiento */ }
+}
+/** true si ya se le escribió hace menos de 30 min */
+function waOculto(x) { var t = waEnvLeer()[waEnvKey(x.emp, x.pdv)]; return !!t && Date.now() - t < WA_OCULTO_MIN * 60000; }
+var WA_MOSTRAR_TODOS = false;
+setInterval(function () { if (S.tab === 'ase' && typeof renderAse === 'function') renderAse(); }, 60000);
 function asesorAcciones(code, sku, pdv) {
   var e = S.ecm[code], d = e ? telDigitos(e.tel) : '';
   if (!d) return h('span', { class: 'muted small' }, e ? 'Sin teléfono' : 'No está en la plantilla ECM');
@@ -6410,11 +6424,16 @@ function asesorAcciones(code, sku, pdv) {
   }
   var wa = h('a', { class: 'btn sm wa', href: 'https://wa.me/' + d + '?text=' + encodeURIComponent(msg()), target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp a ' + e.nombre }, 'WhatsApp');
   ['mouseenter', 'focus', 'touchstart', 'click'].forEach(function (ev) { wa.addEventListener(ev, function () { wa.href = 'https://wa.me/' + d + '?text=' + encodeURIComponent(msg()); }); });
+  wa.addEventListener('click', function () {
+    waEnvMarcar(code, pdv);
+    var tr = wa.closest ? wa.closest('tr') : null;
+    setTimeout(function () { if (tr && tr.isConnected && !WA_MOSTRAR_TODOS) tr.remove(); if (S.tab === 'ase') renderAse(); }, 700);
+  });
   return h('span', { class: 'ase-acc' },
     h('a', { class: 'btn sm', href: 'tel:+' + d, target: '_top', 'aria-label': 'Llamar a ' + e.nombre }, 'Llamar'), wa);
 }
 function asesoresDe(sub) {
-  return (S.checkin ? S.checkin.en : []).filter(function (x) { return !sub || x.sub === sub; }).sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
+  return (S.checkin ? S.checkin.en : []).filter(function (x) { return (!sub || x.sub === sub) && !waOculto(x); }).sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
 }
 function asesorFila(x, sku) {
   var e = S.ecm[x.emp];
@@ -6529,8 +6548,13 @@ function renderAse() {
     var e = S.ecm[x.emp] || {};
     return (x.emp + ' ' + (e.nombre || '') + ' ' + x.pdv + ' ' + x.cad + ' ' + (e.sup || '')).toLowerCase().indexOf(q) >= 0;
   });
+  var ocultos = lista.filter(waOculto).length;
+  if (!WA_MOSTRAR_TODOS) lista = lista.filter(function (x) { return !waOculto(x); });
   lista.sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
-  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, 'No hay asesores en local con ese filtro.')));
+  if (ocultos || WA_MOSTRAR_TODOS) out.push(h('div', { class: 'note', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+    h('span', null, WA_MOSTRAR_TODOS ? 'Mostrando también a quienes ya recibieron WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min.' : ocultos + ' asesor(es) oculto(s) porque ya les escribiste por WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min. Si siguen sin check-out, vuelven a aparecer solos al cumplirse ese tiempo.'),
+    h('button', { class: 'btn sm', type: 'button', onclick: function () { WA_MOSTRAR_TODOS = !WA_MOSTRAR_TODOS; renderAse(); } }, WA_MOSTRAR_TODOS ? 'Ocultar de nuevo' : 'Mostrar todos')));
+  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'Ya escribiste a todos los de esta lista; volverán a aparecer a los ' + WA_OCULTO_MIN + ' min si siguen en el local.' : 'No hay asesores en local con ese filtro.')));
   else out.push(asesorTabla(lista));
   out.push(blancoCheckin(c));
   out.push(h('div', { class: 'small muted' }, 'En local = su última entrada del informe no tiene salida ni check-out. Cada visita aparece duplicada (GPS y manual) en el informe; aquí se cuenta una sola vez.'));
