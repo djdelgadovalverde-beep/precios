@@ -3943,7 +3943,13 @@ function openVisor(urls, i, titulo) {
   var prev = h('button', { class: 'btn vis-nav', type: 'button', 'aria-label': 'Foto anterior' }, '‹'), next = h('button', { class: 'btn vis-nav', type: 'button', 'aria-label': 'Foto siguiente' }, '›');
   var x = h('button', { class: 'btn', type: 'button', 'aria-label': 'Cerrar foto' }, '×');
   prev.onclick = function () { visorGo(-1); }; next.onclick = function () { visorGo(1); }; x.onclick = closeVisor;
-  img.onerror = function () { img.hidden = true; fr.hidden = false; msg.hidden = false; fr.src = fotoFrame(VIS.urls[VIS.i]); };
+  img.onerror = function () {
+    var u = VIS.urls[VIS.i], drive = /drive\.google\.com/.test(u || '');
+    img.hidden = true; msg.hidden = false;
+    if (drive) { fr.hidden = false; fr.src = fotoFrame(u); }   /* solo Drive permite verse dentro de la página */
+    else msg.replaceChildren(h('p', null, 'Esta foto está en ' + (function () { try { return new URL(u).hostname; } catch (e) { return 'otro sitio'; } })() + ' y ese sitio no permite mostrarla dentro de la página (pide tu sesión o bloquea la vista incrustada).'),
+      h('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir la foto en pestaña nueva'));
+  };
   img.onload = function () { img.hidden = false; fr.hidden = true; msg.hidden = true; };
   var box = h('div', { class: 'vis-box', role: 'dialog', 'aria-label': 'Foto' },
     h('div', { class: 'vis-h' }, h('strong', null, titulo || 'Foto'), cnt, ab, x),
