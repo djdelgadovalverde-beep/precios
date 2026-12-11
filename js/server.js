@@ -636,6 +636,7 @@ function getDetalleCelda(f, skuKey, sub) {
     var filtros = normFiltros_(f), rows = [];
     mesesNecesarios_(filtros).sel.forEach(function (mes) { rows = rows.concat(readMes_(mes)); });
     var res = detalleCelda_(rows, filtros, String(skuKey), String(sub));
+    try { var empM = readEmp_(); (res.items || []).forEach(function (it) { it.emp = empM[String(it.id)] || ''; }); } catch (e2) { /* sin códigos de asesor */ }
     res.ok = true;
     return res;
   } catch (e) { console.error(e); return { ok: false, error: String(e.message || e) }; }

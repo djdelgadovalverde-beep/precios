@@ -1972,6 +1972,7 @@ function getDetalleCelda(f, skuKey, sub) {
     var filtros = normFiltros_(f), rows = [];
     mesesNecesarios_(filtros).sel.forEach(function (mes) { rows = rows.concat(readMes_(mes)); });
     var res = detalleCelda_(rows, filtros, String(skuKey), String(sub));
+    try { var empM = readEmp_(); (res.items || []).forEach(function (it) { it.emp = empM[String(it.id)] || ''; }); } catch (e2) { /* sin códigos de asesor */ }
     res.ok = true;
     return res;
   } catch (e) { console.error(e); return { ok: false, error: String(e.message || e) }; }
@@ -5980,12 +5981,33 @@ function pintarDetalle(area, row, src) {
       h('div', { class: 'pdv-top' }, h('strong', null, i.pdv), h('span', { class: 'num' + (i.m ? ' ok-t' : '') }, i.p > 0 ? money(i.p) : 'Sin precio')),
       h('div', { class: 'small muted' }, i.d + (i.m ? ' · en la moda' : '') + (i.cor ? (i.p > 0 ? ' · precio corregido' : ' · dejado sin precio (corregido)') : '')),
       corregirUi(i, row, src),
+      asesorDetalleWa(i, row),
       h('div', { class: 'fotos' }, fotos.length
         ? fotos.map(function (u, k) { return h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, 'Foto ' + (k + 1)); })
         : h('span', { class: 'small muted' }, 'Sin foto'))));
   });
   der.append(ul);
   if (r.total > r.items.length) der.append(h('p', { class: 'muted small' }, 'Se muestran ' + r.items.length + ' de ' + r.total + ' precios. Acota las fechas para ver el resto.'));
+}
+/** WhatsApp al asesor que levantó el precio en ese local ese día (código guardado al cargar los precios; si falta, quien tuvo check-in ahí según el informe cargado). */
+function asesorDetalleWa(i, row) {
+  var cods = [];
+  if (i.emp) cods.push(Parse.normEcm(i.emp));
+  else if (S.checkin && S.checkin.en) {
+    var np = npdvC(i.pdv), vistos = {};
+    S.checkin.en.forEach(function (x) { var c = Parse.normEcm(x.emp); if (npdvC(x.pdv) === np && !vistos[c]) { vistos[c] = 1; cods.push(c); } });
+  }
+  var out = [];
+  cods.forEach(function (cod) {
+    var e = S.ecm[cod], d = e ? telDigitos(e.tel) : '';
+    if (!d) { out.push(h('span', { class: 'small muted' }, 'Asesor ' + cod + (e ? ': sin teléfono' : ': no está en la plantilla ECM'))); return; }
+    var nom = String(e.nombre || '').split(' ').slice(-1)[0].toLowerCase().replace(/^./, function (m) { return m.toUpperCase(); });
+    var precio = i.p > 0 ? ' a ' + money(i.p) : '';
+    var msg = 'Hola ' + nom + ' te saluda david, sobre la encuesta de ' + (row && row.s ? row.s : 'precios') + precio + ' que levantaste en ' + i.pdv + ' el ' + i.d + ', ¿me ayudas a confirmar el precio? Gracias.';
+    out.push(h('a', { class: 'btn sm wa', href: 'https://wa.me/' + d + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', title: 'Escribir a ' + e.nombre + ' (' + cod + ')' }, 'WhatsApp · ' + (e.nombre || cod)));
+  });
+  if (!out.length) return null;
+  return h('div', { class: 'ase-acc', style: 'margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center' }, out);
 }
 /** Corregir el precio de una encuesta (p. ej. subió 8,5 en vez de 24). Solo para precios del día elegido. */
 function corregirUi(i, row, src) {
