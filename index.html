@@ -5983,7 +5983,7 @@ function pintarDetalle(area, row, src) {
       corregirUi(i, row, src),
       asesorDetalleWa(i, row),
       h('div', { class: 'fotos' }, fotos.length
-        ? fotos.map(function (u, k) { return verFoto(u, 'Foto ' + (k + 1), fotos, k, i.pdv); })
+        ? fotos.map(function (u, k) { return h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, 'Foto ' + (k + 1)); })
         : h('span', { class: 'small muted' }, 'Sin foto'))));
   });
   der.append(ul);
@@ -6062,13 +6062,7 @@ function alertCard(title, n, hot, items, render, more) {
       items.length ? h('ul', { class: 'al-list' }, items.slice(0, 6).map(render)) : h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'Sin casos en esta selección.'),
       n > Math.min(items.length, 6) && items.length ? h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'Se muestran los ' + Math.min(items.length, 6) + ' más relevantes' + (more || '') + '.') : null));
 }
-/** Enlace a una foto que se abre en el visor de la app (vista previa); con clic derecho o Ctrl+clic sigue abriendo en pestaña nueva. */
-function verFoto(u, txt, lista, k, titulo) {
-  var a = h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', title: 'Ver vista previa' }, txt);
-  a.addEventListener('click', function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); openVisor(lista || [u], k || 0, titulo); });
-  return a;
-}
-function photoLink(u, titulo) { var s = safeUrl(u); return s ? verFoto(s, 'foto', [s], 0, titulo) : null; }
+function photoLink(u) { var s = safeUrl(u); return s ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, 'foto') : null; }
 
 /* Resumen de competencia dentro del análisis del día */
 function compCard(d) {
@@ -6175,7 +6169,7 @@ function renderAnalisis() {
   var al = h('div', { class: 'alerts' });
   al.append(
     alertCard('Saltos de precio vs relevo anterior', d.vol.total, true, d.vol.rows, function (r) {
-      return h('li', null, h('span', null, r.s + ' · ' + r.pdv), h('span', { class: 'num' }, money(r.ant) + ' → ', safeUrl(r.u) ? verFoto(safeUrl(r.u), money(r.hoy), [safeUrl(r.u)], 0, r.pdv) : money(r.hoy)));
+      return h('li', null, h('span', null, r.s + ' · ' + r.pdv), h('span', { class: 'num' }, money(r.ant) + ' → ', photoLink(r.u) ? h('a', { href: safeUrl(r.u), target: '_blank', rel: 'noopener noreferrer' }, money(r.hoy)) : money(r.hoy)));
     }),
     alertCard('Precios a más de $2 del promedio', a.outliersTotal, true, a.outliers, function (r) {
       return h('li', null, h('span', null, r.s + ' · ' + r.sub), h('span', { class: 'num' }, money(r.v) + ' vs ' + money(r.prom) + ' ', photoLink(r.f)));
