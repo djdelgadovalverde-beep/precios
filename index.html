@@ -3288,7 +3288,32 @@ function getPdvsConEncuesta(ymd) {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
 
-window.PPServer = { borrarCheckinDias: borrarCheckinDias, deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getCheckin: getCheckin, getCheckinDias: getCheckinDias, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getPdvsConEncuesta: getPdvsConEncuesta, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVistaCompartida: getVistaCompartida, getVistas: getVistas, iniciarCarga: iniciarCarga, resetCompetencia: resetCompetencia, saveCheckin: saveCheckin, saveCheckinDias: saveCheckinDias, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, saveVistaCompartida: saveVistaCompartida, subirLote: subirLote };
+
+// ---------- WhatsApp enviados a asesores (página y bot comparten esta lista; se ocultan 30 min) ----------
+var SH_WAENV = 'WA_ENVIADOS', HEAD_WAENV = ['Clave', 'Marca (ms)', 'Usuario'];
+function getWaEnviados() {
+  try {
+    var sh = ss_().getSheetByName(SH_WAENV), env = {}, lim = Date.now() - 3 * 3600000;
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { var t = Number(r[1]); if (r[0] && t > lim) env[String(r[0])] = t; });
+    return { ok: true, env: env };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function marcarWaEnviados(claves) {
+  try {
+    var arr = JSON.parse(String(claves || '[]')); if (!Array.isArray(arr) || !arr.length) return { ok: true };
+    return withLock_(function () {
+      var sh = sheet_(SH_WAENV, HEAD_WAENV), last = sh.getLastRow(), tabla = {}, ahora = Date.now(), lim = ahora - 3 * 3600000;
+      if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { var t = Number(r[1]); if (r[0] && t > lim) tabla[String(r[0])] = t; });
+      arr.slice(0, 500).forEach(function (k) { if (typeof k === 'string' && k.length < 200) tabla[k] = ahora; });
+      var ks = Object.keys(tabla), u = usuario_();
+      if (last > 1) sh.getRange(2, 1, last - 1, 3).clearContent();
+      sh.getRange(2, 1, ks.length, 3).setValues(ks.map(function (k) { return [k, tabla[k], u]; }));
+      return { ok: true };
+    });
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
+window.PPServer = { borrarCheckinDias: borrarCheckinDias, deleteVista: deleteVista, finalizarCarga: finalizarCarga, getAuditoria: getAuditoria, getCheckin: getCheckin, getCheckinDias: getCheckinDias, getDashboard: getDashboard, getDetalleCelda: getDetalleCelda, getEcm: getEcm, getHistorialSku: getHistorialSku, getInit: getInit, getLocales: getLocales, getPdvsConEncuesta: getPdvsConEncuesta, getSkus: getSkus, getVacias: getVacias, getVisitas: getVisitas, getVistaCompartida: getVistaCompartida, getVistas: getVistas, getWaEnviados: getWaEnviados, iniciarCarga: iniciarCarga, marcarWaEnviados: marcarWaEnviados, resetCompetencia: resetCompetencia, saveCheckin: saveCheckin, saveCheckinDias: saveCheckinDias, saveCompetencia: saveCompetencia, saveCorreccion: saveCorreccion, saveEcm: saveEcm, saveLocal: saveLocal, saveLocalesLote: saveLocalesLote, saveManual: saveManual, saveMarcas: saveMarcas, saveND: saveND, saveNDMulti: saveNDMulti, saveNombres: saveNombres, saveVisitasBlanco: saveVisitasBlanco, saveVista: saveVista, saveVistaCompartida: saveVistaCompartida, subirLote: subirLote };
 })();
 
 </script>
@@ -4010,7 +4035,7 @@ function setTab(t) {
   ['control', 'comp', 'wa', 'analisis', 'aud', 'skus', 'ase', 'ing', 'locales', 'cargas', 'cond'].forEach(function (id) { $('#p-' + id).hidden = id !== t; });
   $('#filters').hidden = (t === 'cargas' || t === 'cond' || t === 'ing' || t === 'skus' || t === 'ase' || t === 'locales');
   closePop();
-  if (t === 'ase') renderAse();
+  if (t === 'ase') { renderAse(); aseRefrescar().then(function () { if (S.tab === 'ase') renderAse(); }); }
   if (t === 'skus' && !SK.data && !SK.cargando) loadSkus();
   if (t === 'aud' && S.init && S.init.fechas.length && (!AUD.data || AUD.key !== JSON.stringify(S.sel))) loadAud();
 }
@@ -6398,20 +6423,34 @@ function telDigitos(t) {
   if (d.charAt(0) === '0') return '593' + d.slice(1);
   return d.length === 9 ? '593' + d : d;
 }
-/* ---- WhatsApp enviado: el asesor se oculta 30 min; si pasado ese tiempo sigue en el local (sin check-out) vuelve a aparecer ---- */
+/* ---- Por defecto la lista de asesores solo trae a quien (1) sigue sin check-out, (2) NO tiene encuesta en ese local hoy y
+        (3) NO recibió WhatsApp por ese mismo local hace menos de 30 min (ni de la página ni del bot: la lista se comparte en la base). ---- */
 var WA_ENV_KEY = 'precios.waEnviado', WA_OCULTO_MIN = 30;
-function waEnvLeer() { try { var o = JSON.parse(localStorage.getItem(WA_ENV_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-function waEnvKey(emp, pdv) { return String(emp || '') + '|' + String(pdv || ''); }
+var WA_ENV = (function () { try { var o = JSON.parse(localStorage.getItem(WA_ENV_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
+var ENC_PDV = { dia: 0, set: {}, ok: false };   // locales con encuesta hoy (claves normalizadas)
+function npdvC(t) { return String(t || '').toUpperCase().replace(/[ÁÀÄ]/g, 'A').replace(/[ÉÈË]/g, 'E').replace(/[ÍÌÏ]/g, 'I').replace(/[ÓÒÖ]/g, 'O').replace(/[ÚÙÜ]/g, 'U').replace(/Ñ/g, 'N').replace(/[^A-Z0-9]/g, ''); }
+function waEnvKey(emp, pdv) { return String(emp || '') + '|' + npdvC(pdv); }
+function waEnvGuardarLocal() { try { localStorage.setItem(WA_ENV_KEY, JSON.stringify(WA_ENV)); } catch (e) { /* sin almacenamiento */ } }
 function waEnvMarcar(emp, pdv) {
-  var o = waEnvLeer(), now = Date.now();
-  Object.keys(o).forEach(function (k) { if (now - o[k] > WA_OCULTO_MIN * 60000) delete o[k]; });
-  o[waEnvKey(emp, pdv)] = now;
-  try { localStorage.setItem(WA_ENV_KEY, JSON.stringify(o)); } catch (e) { /* sin almacenamiento */ }
+  var now = Date.now(), k = waEnvKey(emp, pdv);
+  Object.keys(WA_ENV).forEach(function (x) { if (now - WA_ENV[x] > 3 * 3600000) delete WA_ENV[x]; });
+  WA_ENV[k] = now; waEnvGuardarLocal();
+  try { api('marcarWaEnviados', JSON.stringify([k])).catch(function () { /* sin conexión: queda en este navegador */ }); } catch (e) { /* ignorar */ }
 }
-/** true si ya se le escribió hace menos de 30 min */
-function waOculto(x) { var t = waEnvLeer()[waEnvKey(x.emp, x.pdv)]; return !!t && Date.now() - t < WA_OCULTO_MIN * 60000; }
+/** Trae de la base lo que ya se envió (página + bot) y los locales que ya tienen encuesta hoy. */
+function aseRefrescar() {
+  var ps = [api('getWaEnviados').then(function (r) { if (r && r.ok && r.env) { var now = Date.now(); Object.keys(r.env).forEach(function (k) { if (r.env[k] > (WA_ENV[k] || 0)) WA_ENV[k] = r.env[k]; }); waEnvGuardarLocal(); } }, function () { /* ignorar */ })];
+  var ymd = S.checkin && S.checkin.dia ? Number(String(S.checkin.dia).replace(/-/g, '')) : 0;
+  if (ymd) ps.push(api('getPdvsConEncuesta', ymd).then(function (r) { if (r && r.ok) { var m = {}; (r.pdvs || []).forEach(function (k) { m[k] = 1; }); ENC_PDV = { dia: ymd, set: m, ok: true }; } }, function () { /* ignorar */ }));
+  return Promise.all(ps);
+}
+/** true si ya se le escribió por ese local hace menos de 30 min */
+function waOculto(x) { var t = WA_ENV[waEnvKey(x.emp, x.pdv)]; return !!t && Date.now() - t < WA_OCULTO_MIN * 60000; }
+/** true si el local del asesor ya tiene encuesta hoy */
+function conEncuesta(x) { return ENC_PDV.ok && !!x.pdv && !!ENC_PDV.set[npdvC(x.pdv)]; }
+function aseOculto(x) { return waOculto(x) || conEncuesta(x); }
 var WA_MOSTRAR_TODOS = false;
-setInterval(function () { if (S.tab === 'ase' && typeof renderAse === 'function') renderAse(); }, 60000);
+setInterval(function () { if (S.tab === 'ase') aseRefrescar().then(function () { renderAse(); }); }, 60000);
 function asesorAcciones(code, sku, pdv) {
   var e = S.ecm[code], d = e ? telDigitos(e.tel) : '';
   if (!d) return h('span', { class: 'muted small' }, e ? 'Sin teléfono' : 'No está en la plantilla ECM');
@@ -6433,7 +6472,7 @@ function asesorAcciones(code, sku, pdv) {
     h('a', { class: 'btn sm', href: 'tel:+' + d, target: '_top', 'aria-label': 'Llamar a ' + e.nombre }, 'Llamar'), wa);
 }
 function asesoresDe(sub) {
-  return (S.checkin ? S.checkin.en : []).filter(function (x) { return (!sub || x.sub === sub) && !waOculto(x); }).sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
+  return (S.checkin ? S.checkin.en : []).filter(function (x) { return (!sub || x.sub === sub) && (WA_MOSTRAR_TODOS || !aseOculto(x)); }).sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
 }
 function asesorFila(x, sku) {
   var e = S.ecm[x.emp];
@@ -6548,13 +6587,16 @@ function renderAse() {
     var e = S.ecm[x.emp] || {};
     return (x.emp + ' ' + (e.nombre || '') + ' ' + x.pdv + ' ' + x.cad + ' ' + (e.sup || '')).toLowerCase().indexOf(q) >= 0;
   });
-  var ocultos = lista.filter(waOculto).length;
-  if (!WA_MOSTRAR_TODOS) lista = lista.filter(function (x) { return !waOculto(x); });
+  var ocultos = lista.filter(aseOculto).length;
+  if (!WA_MOSTRAR_TODOS) lista = lista.filter(function (x) { return !aseOculto(x); });
   lista.sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
-  if (ocultos || WA_MOSTRAR_TODOS) out.push(h('div', { class: 'note', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
-    h('span', null, WA_MOSTRAR_TODOS ? 'Mostrando también a quienes ya recibieron WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min.' : ocultos + ' asesor(es) oculto(s) porque ya les escribiste por WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min. Si siguen sin check-out, vuelven a aparecer solos al cumplirse ese tiempo.'),
-    h('button', { class: 'btn sm', type: 'button', onclick: function () { WA_MOSTRAR_TODOS = !WA_MOSTRAR_TODOS; renderAse(); } }, WA_MOSTRAR_TODOS ? 'Ocultar de nuevo' : 'Mostrar todos')));
-  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'Ya escribiste a todos los de esta lista; volverán a aparecer a los ' + WA_OCULTO_MIN + ' min si siguen en el local.' : 'No hay asesores en local con ese filtro.')));
+  var chkT = h('input', { type: 'checkbox', id: 'aseTodo' }); chkT.checked = WA_MOSTRAR_TODOS;
+  chkT.addEventListener('change', function () { WA_MOSTRAR_TODOS = chkT.checked; renderAse(); });
+  out.push(h('div', { class: 'note', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+    h('label', { for: 'aseTodo', style: 'display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer' }, chkT, 'Mostrar todo'),
+    h('span', { class: 'small' }, WA_MOSTRAR_TODOS ? 'Se ven todos los que están en el local, incluso con encuesta o con WhatsApp reciente.'
+      : 'Se muestran solo los que siguen sin check-out, sin encuesta en su local y sin WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min' + (ocultos ? ' (' + ocultos + ' oculto(s))' : '') + '. Quien siga sin check-out vuelve a aparecer a los ' + WA_OCULTO_MIN + ' min.')));
+  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'No queda nadie por contactar: todos ya tienen encuesta o recibieron WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min.' : 'No hay asesores en local con ese filtro.')));
   else out.push(asesorTabla(lista));
   out.push(blancoCheckin(c));
   out.push(h('div', { class: 'small muted' }, 'En local = su última entrada del informe no tiene salida ni check-out. Cada visita aparece duplicada (GPS y manual) en el informe; aquí se cuenta una sola vez.'));
@@ -6576,7 +6618,7 @@ function cargarCheckinDb() {
     if (!c || !c.en || c.dia !== hoy) return;
     if (S.checkin && S.checkin.dia === hoy && S.checkin.hora >= c.hora) return;   // lo cargado en esta sesión es igual o más reciente
     S.checkin = { en: c.en, asesores: c.asesores, hora: c.hora, dia: c.dia, blanco: null, blancoErr: '', guardando: false };
-    if (S.tab === 'ase') renderAse();
+    if (S.tab === 'ase') { renderAse(); aseRefrescar().then(function () { if (S.tab === 'ase') renderAse(); }); }
     if (S.tab === 'cargas' && typeof renderCgKp === 'function') renderCgKp();
     if (typeof renderAll === 'function' && S.tab === 'dash') renderAll();
   }).catch(function () { /* sin check-in guardado todavía */ });
@@ -7615,12 +7657,19 @@ initDownloads(); initRevisar();
 boot();
 window.PPApp = { S: S, h: h, $: $, api: api, setTab: setTab, loadData: loadData, renderAll: renderAll, selDash: selDash, savePrefs: savePrefs, loadXlsx: loadXlsx,
   /* Para el bot: por subcadena, los SKU sin precio en la selección actual y los asesores con check-in abierto en ella */
+  /* El bot avisa a quién escribió (teléfono + locales): la página los oculta 30 min */
+  marcarEnviado: function (tel, locales) {
+    var ls = (locales || []).map(function (x) { return npdvC(x); }), ks = [];
+    ((S.checkin && S.checkin.en) || []).forEach(function (x) { var e = S.ecm[x.emp]; if (e && telDigitos(e.tel) === String(tel) && (!ls.length || ls.indexOf(npdvC(x.pdv)) >= 0)) ks.push(waEnvKey(x.emp, x.pdv)); });
+    var now = Date.now(); ks.forEach(function (k) { WA_ENV[k] = now; }); waEnvGuardarLocal();
+    return ks.length ? api('marcarWaEnviados', JSON.stringify(ks)).then(function () { return ks.length; }) : Promise.resolve(0);
+  },
   pendientesSinPrecio: function () {
     var out = []; if (!S.data || S.data.vacio) return Promise.resolve(out); var mat = S.data.matriz || [];
     function npdv(t) { return String(t || '').toUpperCase().replace(/[ÁÀÄ]/g, 'A').replace(/[ÉÈË]/g, 'E').replace(/[ÍÌÏ]/g, 'I').replace(/[ÓÒÖ]/g, 'O').replace(/[ÚÙÜ]/g, 'U').replace(/Ñ/g, 'N').replace(/[^A-Z0-9]/g, ''); }
     var ymd = S.checkin && S.checkin.dia ? Number(String(S.checkin.dia).replace(/-/g, '')) : 0;
     /* locales que YA tienen encuesta hoy: a sus asesores no se les pide levantar precios */
-    return (ymd ? api('getPdvsConEncuesta', ymd) : Promise.resolve({ ok: false })).then(function (r) { return r && r.ok ? r.pdvs : null; }, function () { return null; }).then(function (hechos) {
+    return aseRefrescar().then(function () { return ymd ? api('getPdvsConEncuesta', ymd) : { ok: false }; }).then(function (r) { return r && r.ok ? r.pdvs : null; }, function () { return null; }).then(function (hechos) {
       var con = {}; (hechos || []).forEach(function (k) { con[k] = 1; });
       SUBS_ASE.forEach(function (sub) {
         var falt = faltantesDe(sub, 'control');

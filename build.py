@@ -23,12 +23,19 @@ i = html.rindex('boot();\n})();')
 
 PPAPP_EXTRA = r'''
   /* Para el bot: por subcadena, los SKU sin precio en la selección actual y los asesores con check-in abierto en ella */
+  /* El bot avisa a quién escribió (teléfono + locales): la página los oculta 30 min */
+  marcarEnviado: function (tel, locales) {
+    var ls = (locales || []).map(function (x) { return npdvC(x); }), ks = [];
+    ((S.checkin && S.checkin.en) || []).forEach(function (x) { var e = S.ecm[x.emp]; if (e && telDigitos(e.tel) === String(tel) && (!ls.length || ls.indexOf(npdvC(x.pdv)) >= 0)) ks.push(waEnvKey(x.emp, x.pdv)); });
+    var now = Date.now(); ks.forEach(function (k) { WA_ENV[k] = now; }); waEnvGuardarLocal();
+    return ks.length ? api('marcarWaEnviados', JSON.stringify(ks)).then(function () { return ks.length; }) : Promise.resolve(0);
+  },
   pendientesSinPrecio: function () {
     var out = []; if (!S.data || S.data.vacio) return Promise.resolve(out); var mat = S.data.matriz || [];
     function npdv(t) { return String(t || '').toUpperCase().replace(/[ÁÀÄ]/g, 'A').replace(/[ÉÈË]/g, 'E').replace(/[ÍÌÏ]/g, 'I').replace(/[ÓÒÖ]/g, 'O').replace(/[ÚÙÜ]/g, 'U').replace(/Ñ/g, 'N').replace(/[^A-Z0-9]/g, ''); }
     var ymd = S.checkin && S.checkin.dia ? Number(String(S.checkin.dia).replace(/-/g, '')) : 0;
     /* locales que YA tienen encuesta hoy: a sus asesores no se les pide levantar precios */
-    return (ymd ? api('getPdvsConEncuesta', ymd) : Promise.resolve({ ok: false })).then(function (r) { return r && r.ok ? r.pdvs : null; }, function () { return null; }).then(function (hechos) {
+    return aseRefrescar().then(function () { return ymd ? api('getPdvsConEncuesta', ymd) : { ok: false }; }).then(function (r) { return r && r.ok ? r.pdvs : null; }, function () { return null; }).then(function (hechos) {
       var con = {}; (hechos || []).forEach(function (k) { con[k] = 1; });
       SUBS_ASE.forEach(function (sub) {
         var falt = faltantesDe(sub, 'control');

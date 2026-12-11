@@ -168,3 +168,28 @@ function getPdvsConEncuesta(ymd) {
     return { ok: true, pdvs: Object.keys(tiene) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
+
+
+// ---------- WhatsApp enviados a asesores (página y bot comparten esta lista; se ocultan 30 min) ----------
+var SH_WAENV = 'WA_ENVIADOS', HEAD_WAENV = ['Clave', 'Marca (ms)', 'Usuario'];
+function getWaEnviados() {
+  try {
+    var sh = ss_().getSheetByName(SH_WAENV), env = {}, lim = Date.now() - 3 * 3600000;
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { var t = Number(r[1]); if (r[0] && t > lim) env[String(r[0])] = t; });
+    return { ok: true, env: env };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function marcarWaEnviados(claves) {
+  try {
+    var arr = JSON.parse(String(claves || '[]')); if (!Array.isArray(arr) || !arr.length) return { ok: true };
+    return withLock_(function () {
+      var sh = sheet_(SH_WAENV, HEAD_WAENV), last = sh.getLastRow(), tabla = {}, ahora = Date.now(), lim = ahora - 3 * 3600000;
+      if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { var t = Number(r[1]); if (r[0] && t > lim) tabla[String(r[0])] = t; });
+      arr.slice(0, 500).forEach(function (k) { if (typeof k === 'string' && k.length < 200) tabla[k] = ahora; });
+      var ks = Object.keys(tabla), u = usuario_();
+      if (last > 1) sh.getRange(2, 1, last - 1, 3).clearContent();
+      sh.getRange(2, 1, ks.length, 3).setValues(ks.map(function (k) { return [k, tabla[k], u]; }));
+      return { ok: true };
+    });
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
