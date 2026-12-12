@@ -5855,7 +5855,7 @@ function renderAud() {
   var faltan = r.subs.filter(function (x) { return repEstado(x).k === 'falta'; });
   var tot = r.total;
   t.append(h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, 'Total'), h('td', { class: 'r num' }, fmtN(tot.enc)), h('td', { class: 'r num' }, fmtN(tot.pdv)), h('td', { class: 'r num' }, fmtN(tot.precios)), h('td', { class: 'r num' }, fmtN(tot.sinFoto)), h('td', null, ''))));
-  note.append(h('p', { class: faltan.length ? 'note err' : 'muted small', style: 'margin:8px 16px;padding:8px 12px', 'data-enc': String(tot.enc || 0), 'data-pdv': String(tot.pdv || 0) }, faltan.length
+  note.append(h('p', { class: faltan.length ? 'note err' : 'muted small', style: 'margin:8px 16px;padding:8px 12px', 'data-enc': String(Math.max(tot.enc || 0, r.subs.reduce(function (a2, x2) { return a2 + (x2.enc || 0); }, 0))), 'data-pdv': String(tot.pdv || 0) }, faltan.length
     ? 'Sin encuestas y sin réplica (te faltan): ' + faltan.map(function (x) { return x.sub; }).join(', ') + '.'
     : (S.rep.length ? 'Todas las subcadenas tienen encuestas o reciben réplica.' : 'Todas las subcadenas tienen encuestas.')));
   if (r.noVigente) note.append(h('p', { class: 'muted small', style: 'margin:0;padding:8px 16px 16px' }, r.noVigente + ' encuesta(s) de cadenas no vigentes no se cuentan arriba porque no entran al Control de precios.'));
