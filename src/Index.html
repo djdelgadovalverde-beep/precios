@@ -1134,7 +1134,7 @@ function buildXlsx(sheets) {
     { name: '_rels/.rels', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
     { name: 'xl/workbook.xml', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' + wbSheets + '</sheets></workbook>') },
     { name: 'xl/_rels/workbook.xml.rels', data: enc.encode('<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + '</Relationships>') },
-    { name: 'xl/styles.xml', data: enc.encode(stylesCond(STYLES_XML)) }
+    { name: 'xl/styles.xml', data: enc.encode(typeof window.stylesCond === 'function' ? window.stylesCond(STYLES_XML) : STYLES_XML) }
   ];
   return zip(head.concat(files));
 }
@@ -4264,6 +4264,7 @@ function aplicarCond() {
   el.textContent = css.join('\n');
 }
 /* ---- archivo .xlsx descargado: colores y flechas del grupo Excel ---- */
+window.stylesCond = stylesCond;   /* Exp (fuera de este bloque) lo usa al generar el .xlsx */
 function stylesCond(x) {
   var seguro = function (t) { return String(t).replace(/["&<>]/g, ''); };
   function rgb(c) { return 'FF' + c.slice(1).toUpperCase(); }
