@@ -1308,7 +1308,7 @@ function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; 
 function tick() { return new Promise(function (r) { setTimeout(r, 30); }); }
 var SUB_PLAN = 'PLAN PROMOCIONAL', SUB_PROM = 'PROMEDIO';
 
-var S = { base: 0, rep: ['ROSADO'], visto: {}, rev: null, init: null, sel: { anios: [], meses: [], dias: [] }, data: null, marca: '', q: '', bucket: '', tab: 'control', cmpModo: 'a', cmpAll: false, cmpGrp: {}, cmpSub: {}, planMin: 50, notif: { cmp: true, dias: true, plan: true },
+var S = { base: 0, rep: ['ROSADO'], visto: {}, rev: null, init: null, sel: { anios: [], meses: [], dias: [] }, data: null, marca: '', q: '', bucket: '', tab: 'control', cmpModo: 'a', cmpAll: false, cmpGrp: {}, cmpSub: {}, planMin: 50, waMin: 30, notif: { cmp: true, dias: true, plan: true },
   hide: {}, verSin: false, soloDif: false, rf: { plan: false, alerta: false, cambio: false, fuera: false, sinCopias: false }, req: 0, openMs: null, parsed: null, fileName: '' };
 
 /* ---------- Vista personalizada: se recuerda en este navegador ---------- */
@@ -1326,11 +1326,12 @@ function loadPrefs() {
     if (p.cmpSub) S.cmpSub = p.cmpSub;
     if (p.planMin != null && isFinite(p.planMin)) S.planMin = Math.max(0, Math.min(500, Math.round(+p.planMin)));
     if (p.notif) ['cmp', 'dias', 'plan'].forEach(function (k) { if (p.notif[k] != null) S.notif[k] = !!p.notif[k]; });
+    if (p.waMin != null && isFinite(p.waMin)) S.waMin = Math.min(720, Math.max(1, Math.round(Number(p.waMin))));
     if (p.verSin != null) S.verSin = !!p.verSin;
     if (p.soloDif != null) S.soloDif = !!p.soloDif;
   } catch (e) { /* el navegador puede bloquear el almacenamiento: la vista simplemente no se recuerda */ }
 }
-function prefsObj() { return { hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, notif: S.notif, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif }; }
+function prefsObj() { return { hide: S.hide, rf: S.rf, marca: S.marca, cmpModo: S.cmpModo, cmpAll: S.cmpAll, cmpGrp: S.cmpGrp, cmpSub: S.cmpSub, planMin: S.planMin, waMin: S.waMin, notif: S.notif, rep: S.rep, verSin: S.verSin, soloDif: S.soloDif }; }
 function guardarLocal() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefsObj())); } catch (e) { /* sin almacenamiento */ } }
 function savePrefs() { guardarLocal(); pushVista(); }
 /* ---------- Vista compartida en la base: lo que configuras aquí lo ve también el bot y cualquier otro navegador ---------- */
@@ -3816,7 +3817,7 @@ function telDigitos(t) {
 }
 /* ---- Por defecto la lista de asesores solo trae a quien (1) sigue sin check-out, (2) NO tiene encuesta en ese local hoy y
         (3) NO recibió WhatsApp por ese mismo local hace menos de 30 min (ni de la página ni del bot: la lista se comparte en la base). ---- */
-var WA_ENV_KEY = 'precios.waEnviado', WA_OCULTO_MIN = 30;
+var WA_ENV_KEY = 'precios.waEnviado';
 var WA_ENV = (function () { try { var o = JSON.parse(localStorage.getItem(WA_ENV_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
 var ENC_PDV = { dia: 0, set: {}, ok: false };   // locales con encuesta hoy (claves normalizadas)
 function npdvC(t) { return String(t || '').toUpperCase().replace(/[ÁÀÄ]/g, 'A').replace(/[ÉÈË]/g, 'E').replace(/[ÍÌÏ]/g, 'I').replace(/[ÓÒÖ]/g, 'O').replace(/[ÚÙÜ]/g, 'U').replace(/Ñ/g, 'N').replace(/[^A-Z0-9]/g, ''); }
@@ -3836,7 +3837,7 @@ function aseRefrescar() {
   return Promise.all(ps);
 }
 /** true si ya se le escribió por ese local hace menos de 30 min */
-function waOculto(x) { var t = WA_ENV[waEnvKey(x.emp, x.pdv)]; return !!t && Date.now() - t < WA_OCULTO_MIN * 60000; }
+function waOculto(x) { var t = WA_ENV[waEnvKey(x.emp, x.pdv)]; return !!t && Date.now() - t < S.waMin * 60000; }
 /** true si el local del asesor ya tiene encuesta hoy */
 function conEncuesta(x) { return ENC_PDV.ok && !!x.pdv && !!ENC_PDV.set[npdvC(x.pdv)]; }
 function aseOculto(x) { return waOculto(x) || conEncuesta(x); }
@@ -3871,9 +3872,9 @@ function asesoresDe(sub) {
 }
 /** Etiqueta «Notificado» si ya se le escribió por ese local hace menos de 30 min */
 function pillNotif(emp, pdv) {
-  var t = WA_ENV[waEnvKey(emp, pdv)]; if (!t || Date.now() - t >= WA_OCULTO_MIN * 60000) return null;
+  var t = WA_ENV[waEnvKey(emp, pdv)]; if (!t || Date.now() - t >= S.waMin * 60000) return null;
   var m = Math.max(0, Math.round((Date.now() - t) / 60000));
-  return h('span', { class: 'pill notif', style: 'margin-left:6px;background:#e8f0fe;color:#174ea6;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:600', title: 'Ya se le envió WhatsApp; si sigue sin check-out vuelve a pedirse a los ' + WA_OCULTO_MIN + ' min' }, 'Notificado · hace ' + m + ' min');
+  return h('span', { class: 'pill notif', style: 'margin-left:6px;background:#e8f0fe;color:#174ea6;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:600', title: 'Ya se le envió WhatsApp; si sigue sin check-out vuelve a pedirse a los ' + S.waMin + ' min' }, 'Notificado · hace ' + m + ' min');
 }
 function asesorFila(x, sku) {
   var e = S.ecm[x.emp];
@@ -3996,7 +3997,7 @@ function renderAse() {
   out.push(h('div', { class: 'note', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
     h('label', { for: 'aseTodo', style: 'display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer' }, chkT, 'Mostrar todo'),
     h('span', { class: 'small' }, WA_MOSTRAR_TODOS ? 'Se ven todos los que están en el local, también los que ya tienen encuesta.'
-      : 'Se muestran los que siguen sin check-out y sin encuesta en su local' + (ocultos ? ' (' + ocultos + ' con encuesta oculto(s))' : '') + '. Los que ya recibieron WhatsApp salen como «Notificado» (' + notif + ') y, si a los ' + WA_OCULTO_MIN + ' min siguen sin check-out, el bot y la lista vuelven a pedirles.')));
+      : 'Se muestran los que siguen sin check-out y sin encuesta en su local' + (ocultos ? ' (' + ocultos + ' con encuesta oculto(s))' : '') + '. Los que ya recibieron WhatsApp salen como «Notificado» (' + notif + ') y, si a los ' + S.waMin + ' min siguen sin check-out, el bot y la lista vuelven a pedirles.')));
   if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'No queda nadie por contactar: todos los que están en el local ya tienen encuesta.' : 'No hay asesores en local con ese filtro.')));
   else out.push(asesorTabla(lista));
   out.push(blancoCheckin(c));
@@ -4397,6 +4398,11 @@ function ajusteNotif() {
     var v = Math.round(Number(inp.value)); if (!isFinite(v) || v < 0) v = 0; if (v > 500) v = 500; inp.value = v;
     S.planMin = v; savePrefs(); renderCmpTable(); renderWa();
   });
+  var wm = h('input', { type: 'number', min: 1, max: 720, step: 1, value: S.waMin, id: 'nt-wamin', style: 'width:72px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;background:transparent;color:inherit' });
+  wm.addEventListener('change', function () {
+    var v = Math.round(Number(wm.value)); if (!isFinite(v) || v < 1) v = 30; if (v > 720) v = 720; wm.value = v;
+    S.waMin = v; savePrefs(); if (S.tab === 'ase') renderAse();
+  });
   return h('div', { class: 'card', style: 'padding:var(--s4)' },
     h('h3', { style: 'margin:0 0 4px' }, 'Notificaciones de precios (Resumen WhatsApp)'),
     h('p', { class: 'small muted', style: 'margin:0 0 6px;max-width:80ch' }, 'Elige qué precios considera el resumen que se copia y que envía el bot. Se guarda y lo usa también el bot.'),
@@ -4404,7 +4410,9 @@ function ajusteNotif() {
     chk('dias', 'Días', 'Variación de hoy contra ayer, como texto de la imagen 1.'),
     chk('plan', 'Plan promocional', 'CN contra el plan promocional (imagen 2 y su texto).'),
     h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line)' },
-      h('label', { for: 'nt-min', class: 'small', style: 'font-weight:600' }, 'Mostrar diferencias contra el plan desde'), inp, h('span', { class: 'small muted' }, 'centavos (0 a 500)')));
+      h('label', { for: 'nt-min', class: 'small', style: 'font-weight:600' }, 'Mostrar diferencias contra el plan desde'), inp, h('span', { class: 'small muted' }, 'centavos (0 a 500)')),
+    h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line)' },
+      h('label', { for: 'nt-wamin', class: 'small', style: 'font-weight:600' }, 'Mercaderistas · después de enviarles WhatsApp quedan como «Notificado» durante'), wm, h('span', { class: 'small muted' }, 'minutos (1 a 720). Pasado ese tiempo, si siguen sin check-out, vuelven a aparecer y el bot les puede escribir de nuevo.')));
 }
 function renderCond() {
   var box = $('#condBox'); if (!box) return; box.replaceChildren();
