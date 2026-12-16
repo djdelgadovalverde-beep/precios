@@ -3857,7 +3857,11 @@ function asesorAcciones(code, sku, pdv) {
   wa.addEventListener('click', function () {
     waEnvMarcar(code, pdv);
     var tr = wa.closest ? wa.closest('tr') : null;
-    setTimeout(function () { if (tr && tr.isConnected && !WA_MOSTRAR_TODOS) tr.remove(); if (S.tab === 'ase') renderAse(); }, 700);
+    setTimeout(function () {
+      if (S.tab === 'ase') { renderAse(); return; }
+      var c0 = tr && tr.isConnected ? tr.firstElementChild : null, pl = pillNotif(code, pdv);
+      if (c0 && pl && !c0.querySelector('.pill.notif')) c0.insertBefore(pl, c0.querySelector('div'));
+    }, 500);
   });
   return h('span', { class: 'ase-acc' },
     h('a', { class: 'btn sm', href: 'tel:+' + d, target: '_top', 'aria-label': 'Llamar a ' + e.nombre }, 'Llamar'), wa);
@@ -3865,10 +3869,16 @@ function asesorAcciones(code, sku, pdv) {
 function asesoresDe(sub) {
   return (S.checkin ? S.checkin.en : []).filter(function (x) { return (!sub || x.sub === sub) && (WA_MOSTRAR_TODOS || !aseOculto(x)); }).sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
 }
+/** Etiqueta «Notificado» si ya se le escribió por ese local hace menos de 30 min */
+function pillNotif(emp, pdv) {
+  var t = WA_ENV[waEnvKey(emp, pdv)]; if (!t || Date.now() - t >= WA_OCULTO_MIN * 60000) return null;
+  var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  return h('span', { class: 'pill notif', style: 'margin-left:6px;background:#e8f0fe;color:#174ea6;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:600', title: 'Ya se le envió WhatsApp; si sigue sin check-out vuelve a pedirse a los ' + WA_OCULTO_MIN + ' min' }, 'Notificado · hace ' + m + ' min');
+}
 function asesorFila(x, sku) {
   var e = S.ecm[x.emp];
   return h('tr', null,
-    h('td', null, h('strong', null, e ? e.nombre : x.emp), h('div', { class: 'small muted' }, x.emp + (e && e.sup ? ' · Sup. ' + e.sup : ''))),
+    h('td', null, h('strong', null, e ? e.nombre : x.emp), pillNotif(x.emp, x.pdv), h('div', { class: 'small muted' }, x.emp + (e && e.sup ? ' · Sup. ' + e.sup : ''))),
     h('td', null, x.pdv || '—', h('div', { class: 'small muted' }, (x.sub || x.cad || '') + (x.ciudad ? ' · ' + x.ciudad : ''))),
     h('td', { class: 'num' }, x.hora || '—'),
     h('td', null, asesorAcciones(x.emp, sku, x.pdv)));
@@ -3978,16 +3988,16 @@ function renderAse() {
     var e = S.ecm[x.emp] || {};
     return (x.emp + ' ' + (e.nombre || '') + ' ' + x.pdv + ' ' + x.cad + ' ' + (e.sup || '')).toLowerCase().indexOf(q) >= 0;
   });
-  var ocultos = lista.filter(aseOculto).length;
-  if (!WA_MOSTRAR_TODOS) lista = lista.filter(function (x) { return !aseOculto(x); });
-  lista.sort(function (a, b) { return (b.ent || 0) - (a.ent || 0); });
+  var ocultos = lista.filter(conEncuesta).length, notif = lista.filter(function (x) { return waOculto(x) && !conEncuesta(x); }).length;
+  if (!WA_MOSTRAR_TODOS) lista = lista.filter(function (x) { return !conEncuesta(x); });
+  lista.sort(function (a, b) { return (waOculto(a) ? 1 : 0) - (waOculto(b) ? 1 : 0) || (b.ent || 0) - (a.ent || 0); });   // los notificados al final
   var chkT = h('input', { type: 'checkbox', id: 'aseTodo' }); chkT.checked = WA_MOSTRAR_TODOS;
   chkT.addEventListener('change', function () { WA_MOSTRAR_TODOS = chkT.checked; renderAse(); });
   out.push(h('div', { class: 'note', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
     h('label', { for: 'aseTodo', style: 'display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer' }, chkT, 'Mostrar todo'),
-    h('span', { class: 'small' }, WA_MOSTRAR_TODOS ? 'Se ven todos los que están en el local, incluso con encuesta o con WhatsApp reciente.'
-      : 'Se muestran solo los que siguen sin check-out, sin encuesta en su local y sin WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min' + (ocultos ? ' (' + ocultos + ' oculto(s))' : '') + '. Quien siga sin check-out vuelve a aparecer a los ' + WA_OCULTO_MIN + ' min.')));
-  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'No queda nadie por contactar: todos ya tienen encuesta o recibieron WhatsApp hace menos de ' + WA_OCULTO_MIN + ' min.' : 'No hay asesores en local con ese filtro.')));
+    h('span', { class: 'small' }, WA_MOSTRAR_TODOS ? 'Se ven todos los que están en el local, también los que ya tienen encuesta.'
+      : 'Se muestran los que siguen sin check-out y sin encuesta en su local' + (ocultos ? ' (' + ocultos + ' con encuesta oculto(s))' : '') + '. Los que ya recibieron WhatsApp salen como «Notificado» (' + notif + ') y, si a los ' + WA_OCULTO_MIN + ' min siguen sin check-out, el bot y la lista vuelven a pedirles.')));
+  if (!lista.length) out.push(h('div', { class: 'empty' }, h('p', null, ocultos ? 'No queda nadie por contactar: todos los que están en el local ya tienen encuesta.' : 'No hay asesores en local con ese filtro.')));
   else out.push(asesorTabla(lista));
   out.push(blancoCheckin(c));
   out.push(h('div', { class: 'small muted' }, 'En local = su última entrada del informe no tiene salida ni check-out. Cada visita aparece duplicada (GPS y manual) en el informe; aquí se cuenta una sola vez.'));
