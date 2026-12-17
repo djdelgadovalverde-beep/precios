@@ -1619,9 +1619,10 @@ function getLocales() {
         if (r[0] > x.ult) x.ult = r[0];
       });
     });
-    readVaciasRows_().rows.forEach(function (r) {
-      var k = r[1] + '|' + r[2];
-      if (!mapa[k]) mapa[k] = { cad: String(r[1]), pdv: String(r[2]), auto: classifySub_(r[1], r[2]), n: 0, ult: r[0], ids: {} };
+    readVaciasRows_().rows.forEach(function (r) {   // fila de vacías: [ymd, id, cadena, pdv, sub, emp, hora]
+      var k = r[2] + '|' + r[3];
+      if (!mapa[k]) mapa[k] = { cad: String(r[2]), pdv: String(r[3]), auto: classifySub_(r[2], r[3]), n: 0, ult: r[0], ids: {} };
+      else if (r[0] > mapa[k].ult && !mapa[k].n) mapa[k].ult = r[0];
     });
     Object.keys(ov).forEach(function (k) {
       if (!mapa[k]) { var p = k.split('|'); mapa[k] = { cad: p[0], pdv: p.slice(1).join('|'), auto: classifySub_(p[0], p.slice(1).join('|')), n: 0, ult: 0, ids: {} }; }
@@ -2149,7 +2150,21 @@ function readVaciasRows_() {
       if (ymd > 0) rows.push([ymd, String(r[5]), String(r[6]), String(r[7]), String(r[8]), String(r[9]), String(r[10])]);
     });
   }
-  return { rows: aplicarLoc_(rows), hayHoja: !!(sh && sh.getLastRow() > 1) };
+  return { rows: aplicarLocVac_(rows), hayHoja: !!(sh && sh.getLastRow() > 1) };
+}
+/** Reclasificación de locales para las encuestas en blanco: fila [ymd, id, cadena, pdv, sub, emp, hora]. */
+function aplicarLocVac_(rows) {
+  var m = readLoc_(), any = false, k;
+  for (k in m) { any = true; break; }
+  if (!any) return rows;
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var n = m[rows[i][2] + '|' + rows[i][3]];
+    if (n === SUB_EXC) continue;
+    if (n) rows[i][4] = n;
+    out.push(rows[i]);
+  }
+  return out;
 }
 function getVacias(f) {
   try {
