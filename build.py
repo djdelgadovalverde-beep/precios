@@ -93,7 +93,7 @@ exp = ', '.join('%s: %s' % (n, n) for n in names)
 server_wrapped = '(function () {\n' + server + '\nwindow.PPServer = { ' + exp + ' };\n})();\n'
 boot = read('js/boot.js')
 extras = read('js/extras.js')
-scripts = '\n'.join('<script>\n%s\n</script>' % s for s in [read('js/config.js'), read('js/store.js'), read('js/gas-shim.js'), server_wrapped, boot])
+scripts = '\n'.join('<script>\n%s\n</script>' % s for s in [read('js/config.js'), read('js/tablas.js'), read('js/store.js'), read('js/gas-shim.js'), server_wrapped, boot])
 # los scripts van antes del script principal del cliente
 idx = html.index('<script>\n', html.index('</header>'))
 html = html[:idx] + scripts + '\n' + html[idx:]

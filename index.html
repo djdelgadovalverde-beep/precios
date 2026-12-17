@@ -998,6 +998,12 @@ window.PP_CONFIG = {
 
 </script>
 <script>
+/* Generado por tools/tablas_spec.py. Cada hoja del servidor vive en una tabla real. t=texto i=entero n=numérico d=fecha b=entero largo */
+window.PP_TABLAS = [{"hoja": "^PRECIOS_\\d{4}-\\d{2}$", "rx": true, "tabla": "precios", "part": true, "cols": [["Key", "key", "t"], ["Fecha", "fecha", "d"], ["Año", "anio", "i"], ["MesNum", "mes_num", "i"], ["Mes", "mes", "t"], ["Dia", "dia", "i"], ["Cadena", "cadena", "t"], ["PDV", "pdv", "t"], ["Sub", "sub", "t"], ["Marca", "marca", "t"], ["Sku", "sku", "t"], ["SkuKey", "sku_key", "t"], ["Precio", "precio", "n"], ["Fotos", "fotos", "t"], ["IdEncuesta", "id_encuesta", "t"], ["Novedad", "novedad", "t"]]}, {"hoja": "PROMO", "rx": false, "tabla": "promo", "part": false, "cols": [["Key", "key", "t"], ["Fecha", "fecha", "d"], ["Año", "anio", "i"], ["MesNum", "mes_num", "i"], ["Mes", "mes", "t"], ["Dia", "dia", "i"], ["SkuKey", "sku_key", "t"], ["Precio", "precio", "n"]]}, {"hoja": "CARGAS", "rx": false, "tabla": "cargas", "part": false, "cols": [["Fecha de carga", "fecha_carga", "t"], ["Tipo", "tipo", "t"], ["Archivo", "archivo", "t"], ["Filas leídas", "filas_leidas", "i"], ["Nuevas", "nuevas", "i"], ["Actualizadas", "actualizadas", "i"], ["Desde", "desde", "t"], ["Hasta", "hasta", "t"], ["Usuario", "usuario", "t"]]}, {"hoja": "COMPETENCIA", "rx": false, "tabla": "competencia", "part": false, "cols": [["Orden", "orden", "i"], ["Grupo", "grupo", "t"], ["SKU", "sku", "t"], ["", "extra", "t"], ["Cómo editar", "como_editar", "t"]]}, {"hoja": "ECM", "rx": false, "tabla": "ecm", "part": false, "cols": [["ECM", "ecm", "t"], ["NOMBRE", "nombre", "t"], ["TELEFONO", "telefono", "t"], ["SUPERVISOR", "supervisor", "t"]]}, {"hoja": "ENCUESTAS_EMP", "rx": false, "tabla": "encuestas_emp", "part": false, "cols": [["IdEncuesta", "id_encuesta", "t"], ["Fecha", "fecha", "d"], ["Empleado", "empleado", "t"]]}, {"hoja": "ENCUESTAS_VACIAS", "rx": false, "tabla": "encuestas_vacias", "part": false, "cols": [["Key", "key", "t"], ["Fecha", "fecha", "d"], ["Año", "anio", "i"], ["MesNum", "mes_num", "i"], ["Dia", "dia", "i"], ["IdEncuesta", "id_encuesta", "t"], ["Cadena", "cadena", "t"], ["PDV", "pdv", "t"], ["Sub", "sub", "t"], ["Empleado", "empleado", "t"], ["Hora", "hora", "t"]]}, {"hoja": "NO_DISPONIBLE", "rx": false, "tabla": "no_disponible", "part": false, "cols": [["Sub", "sub", "t"], ["SKU", "sku", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "PRECIOS_CORREGIDOS", "rx": false, "tabla": "precios_corregidos", "part": false, "cols": [["IdEncuesta", "id_encuesta", "t"], ["SkuKey", "sku_key", "t"], ["PrecioNuevo", "precio_nuevo", "n"], ["PrecioOriginal", "precio_original", "n"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "PRECIOS_MANUALES", "rx": false, "tabla": "precios_manuales", "part": false, "cols": [["Fecha", "fecha", "t"], ["Sub", "sub", "t"], ["SKU", "sku", "t"], ["Precio", "precio", "n"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"], ["Tipo", "tipo", "t"], ["Foto", "foto", "t"]]}, {"hoja": "LOCALES", "rx": false, "tabla": "locales", "part": false, "cols": [["Cadena", "cadena", "t"], ["PDV", "pdv", "t"], ["Sub", "sub", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "MARCAS_SKU", "rx": false, "tabla": "marcas_sku", "part": false, "cols": [["SKU", "sku", "t"], ["Marca", "marca", "t"]]}, {"hoja": "NOMBRES_SKU", "rx": false, "tabla": "nombres_sku", "part": false, "cols": [["SKU", "sku", "t"], ["Nombre", "nombre", "t"]]}, {"hoja": "CHECKIN", "rx": false, "tabla": "checkin", "part": false, "cols": [["Clave", "clave", "t"], ["Datos", "datos", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "CHECKIN_DIAS", "rx": false, "tabla": "checkin_dias", "part": false, "cols": [["Fecha", "fecha", "t"], ["Datos", "datos", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "VISTA", "rx": false, "tabla": "vista", "part": false, "cols": [["Clave", "clave", "t"], ["Datos", "datos", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "VISTAS", "rx": false, "tabla": "vistas", "part": false, "cols": [["Nombre", "nombre", "t"], ["Datos", "datos", "t"], ["Usuario", "usuario", "t"], ["Registrado", "registrado", "t"]]}, {"hoja": "WA_ENVIADOS", "rx": false, "tabla": "wa_enviados", "part": false, "cols": [["Clave", "clave", "t"], ["Marca (ms)", "marca_ms", "b"], ["Usuario", "usuario", "t"]]}, {"hoja": "_STAGING", "rx": false, "tabla": "staging", "part": false, "cols": [["Tipo", "tipo", "t"], ["Ymd", "ymd", "b"], ["Id", "id", "t"], ["Cadena", "cadena", "t"], ["PDV", "pdv", "t"], ["SkuKey", "sku_key", "t"], ["Precio", "precio", "n"], ["Fotos", "fotos", "t"], ["Novedad", "novedad", "t"]]}];
+window.PP_TABLAS_VERSIONES = "pp_versiones";
+
+</script>
+<script>
 /* Capa Supabase: login con sesión recordada + almacenamiento de hojas (tabla pp_hojas) con caché en IndexedDB. */
 (function () {
   var C = window.PP_CONFIG, SK = 'pp.session', CH = 1500;
@@ -1053,7 +1059,7 @@ window.PP_CONFIG = {
       return fetch(C.SUPABASE_URL + '/rest/v1/' + path, { method: opt.method || 'GET', headers: h, body: opt.body }).then(function (r) {
         if (r.status === 401) { clearSession(); location.reload(); throw new Error('Sesión vencida'); }
         if (!r.ok) return r.text().then(function (x) { throw new Error('Supabase ' + r.status + ': ' + x.slice(0, 200)); });
-        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+        return r.text().then(function (t) { var d = t ? JSON.parse(t) : null; return opt.full ? { data: d, cr: r.headers.get('content-range') || '' } : d; });
       });
     });
   }
@@ -1096,6 +1102,7 @@ window.PP_CONFIG = {
 
   /* ---------- Hojas ---------- */
   var remote = {};   // "hoja|chunk" -> { hoja, chunk, ver, filas }
+  var tdata = {};    // "T:tabla|hoja" -> { tabla, hoja, ver, rows } (filas de las tablas reales, sin la fila de encabezado)
   function key(h, c) { return h + '|' + c; }
   var loaded = false, lastCheck = 0;
 
@@ -1108,7 +1115,7 @@ window.PP_CONFIG = {
 
   /* Sincroniza con el servidor: devuelve { hojas: {nombre: filas[][] }, cambios: bool } */
   function pull(force, onProgress) {
-    var p = loaded ? Promise.resolve() : idbAll().then(function (all) { for (var k in all) remote[k] = all[k]; });
+    var p = loaded ? Promise.resolve() : idbAll().then(function (all) { for (var k in all) { if (k.indexOf('T:') === 0) tdata[k] = all[k]; else remote[k] = all[k]; } });
     return p.then(function () {
       if (loaded && !force && Date.now() - lastCheck < 2500) return false;
       return rest('pp_hojas?select=hoja,chunk,ver&order=hoja,chunk&limit=100000');
@@ -1117,6 +1124,7 @@ window.PP_CONFIG = {
       lastCheck = Date.now();
       var seen = {}, need = {}, changed = false, borrar = [];
       meta.forEach(function (m) {
+        if (mapa(m.hoja)) return;   // esa hoja ya vive en una tabla real: se ignora la copia vieja de pp_hojas
         var k = key(m.hoja, m.chunk); seen[k] = 1;
         if (!remote[k] || String(remote[k].ver) !== String(m.ver)) { (need[m.hoja] = need[m.hoja] || []).push(m.chunk); }
       });
@@ -1137,12 +1145,100 @@ window.PP_CONFIG = {
       });
       return pool(tasks, 4).then(function (res) {
         var puts = []; res.forEach(function (rs) { rs.forEach(function (r) { puts.push({ k: key(r.hoja, r.chunk), v: r }); changed = true; }); });
-        loaded = true;
         idbWrite(puts, borrar);
-        return changed || !tasks.length ? changed : changed;
+        return pullTablas(onProgress).then(function (c2) { loaded = true; return changed || c2; });
       });
     });
   }
+  /* ---------- Tablas reales: cada hoja del servidor es una tabla con columnas tipadas; una fila de la hoja = una fila de la tabla ---------- */
+  var TB = window.PP_TABLAS || [], RXC = {};
+  function mapa(hoja) {
+    for (var i = 0; i < TB.length; i++) {
+      var t = TB[i];
+      if (t.rx) { var r = RXC[t.hoja] || (RXC[t.hoja] = new RegExp(t.hoja)); if (r.test(hoja)) return t; } else if (t.hoja === hoja) return t;
+    }
+    return null;
+  }
+  function porTabla(tabla) { for (var i = 0; i < TB.length; i++) if (TB[i].tabla === tabla) return TB[i]; return null; }
+  function tk(tabla, hoja) { return 'T:' + tabla + '|' + (hoja || ''); }
+  /* valor de la hoja -> valor normalizado (el mismo que vuelve de la tabla) */
+  function celda(t, v) {
+    if (t === 't') return v == null ? '' : (typeof v === 'string' ? v : String(v));
+    if (v == null || v === '') return '';
+    if (t === 'd') { v = String(v); return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ''; }
+    var n = Number(v); return isNaN(n) ? '' : n;
+  }
+  function norm(def, row) { var o = new Array(def.cols.length); for (var j = 0; j < o.length; j++) o[j] = celda(def.cols[j][2], row[j]); return o; }
+  function aReg(def, hoja, nro, row) {
+    var r = { nro: nro }; if (def.part) r.hoja = hoja;
+    for (var j = 0; j < def.cols.length; j++) { var c = def.cols[j], v = celda(c[2], row[j]); r[c[1]] = (c[2] !== 't' && v === '') ? null : v; }
+    return r;
+  }
+  function deReg(def, r) {
+    var o = new Array(def.cols.length);
+    for (var j = 0; j < o.length; j++) { var c = def.cols[j], v = r[c[1]]; o[j] = v == null ? '' : (c[2] === 't' || c[2] === 'd' ? v : Number(v)); }
+    return o;
+  }
+  var PAG = 1000;
+  function cargarTabla(v, onPage) {
+    var def = porTabla(v.tabla); if (!def) return Promise.resolve(null);
+    var sel = 'nro,' + def.cols.map(function (c) { return c[1]; }).join(','), fil = def.part ? '&hoja=eq.' + encodeURIComponent(v.hoja) : '';
+    var base = v.tabla + '?select=' + sel + fil + '&order=nro&limit=' + PAG;
+    return rest(base + '&offset=0', { full: true, headers: { Prefer: 'count=exact' } }).then(function (r0) {
+      var m = /\/(\d+)$/.exec(r0.cr), total = m ? Number(m[1]) : r0.data.length, pages = [r0.data], tasks = [];
+      for (var off = PAG; off < total; off += PAG) (function (o, ix) { tasks.push(function () { return rest(base + '&offset=' + o).then(function (d) { pages[ix] = d; if (onPage) onPage(); return d; }); }); })(off, off / PAG);
+      if (onPage) onPage();
+      return pool(tasks, 4).then(function () {
+        var rows = [], maxn = 0;
+        pages.forEach(function (pg) { pg.forEach(function (r) { rows[r.nro - 1] = deReg(def, r); if (r.nro > maxn) maxn = r.nro; }); });
+        for (var i = 0; i < maxn; i++) if (!rows[i]) rows[i] = norm(def, []);
+        return { k: tk(v.tabla, v.hoja), tabla: v.tabla, hoja: v.hoja, ver: v.ver, rows: rows, total: total };
+      });
+    });
+  }
+  function pullTablas(onProgress) {
+    return rest('pp_versiones?select=tabla,hoja,ver&limit=10000').then(function (vs) {
+      var seen = {}, need = [], changed = false, borrar = [];
+      vs.forEach(function (v) { var k = tk(v.tabla, v.hoja); seen[k] = 1; var c = tdata[k]; if (!c || String(c.ver) !== String(v.ver)) need.push(v); });
+      Object.keys(tdata).forEach(function (k) { if (!seen[k]) { delete tdata[k]; borrar.push(k); changed = true; } });
+      var hecho = 0, tot = need.length;
+      var tasks = need.map(function (v) { return function () { return cargarTabla(v).then(function (r) { hecho++; if (onProgress) onProgress(hecho, tot); return r; }); }; });
+      return pool(tasks, 2).then(function (res) {
+        var puts = [];
+        res.forEach(function (r) { if (!r) return; tdata[r.k] = { tabla: r.tabla, hoja: r.hoja, ver: r.ver, rows: r.rows }; puts.push({ k: r.k, v: tdata[r.k] }); changed = true; });
+        idbWrite(puts, borrar);
+        return changed;
+      });
+    });
+  }
+  /* Guarda cambios de tablas: [{ hoja, up:[{nro,row}], desde:(nro desde el que se borra)|null, borrarHoja:bool, rows: filas de datos finales }] */
+  function pushTablas(cambios) {
+    var ver = Date.now(), tasks = [], puts = [], dels = [];
+    cambios.forEach(function (c) {
+      var def = mapa(c.hoja), hj = def.part ? c.hoja : '', filtro = def.part ? 'hoja=eq.' + encodeURIComponent(c.hoja) + '&' : '';
+      if (c.borrarHoja) {
+        tasks.push(function () { return rest(def.tabla + '?' + filtro + 'nro=gte.0', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); });
+        tasks.push(function () { return rest('pp_versiones?tabla=eq.' + def.tabla + '&hoja=eq.' + encodeURIComponent(hj), { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); });
+        return;
+      }
+      var lote = [], size = 0;
+      function cierra() { if (lote.length) { var l = lote; lote = []; size = 0; tasks.push(function () { return rest(def.tabla + '?on_conflict=' + (def.part ? 'hoja,nro' : 'nro'), { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(l) }); }); } }
+      c.up.forEach(function (u) { var o = aReg(def, c.hoja, u.nro, u.row), z = JSON.stringify(o).length; if (size + z > 700000) cierra(); lote.push(o); size += z; });
+      cierra();
+      if (c.desde != null) tasks.push(function () { return rest(def.tabla + '?' + filtro + 'nro=gte.' + c.desde, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); });
+      tasks.push(function () { return rest('pp_versiones?on_conflict=tabla,hoja', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ tabla: def.tabla, hoja: hj, ver: ver, updated_at: new Date().toISOString() }]) }); });
+    });
+    return pool(tasks, 1).then(function () {
+      cambios.forEach(function (c) {
+        var def = mapa(c.hoja), k = tk(def.tabla, def.part ? c.hoja : '');
+        if (c.borrarHoja) { delete tdata[k]; dels.push(k); return; }
+        tdata[k] = { tabla: def.tabla, hoja: def.part ? c.hoja : '', ver: ver, rows: c.rows }; puts.push({ k: k, v: tdata[k] });
+      });
+      lastCheck = Date.now();
+      return idbWrite(puts, dels);
+    });
+  }
+
   function snapshot() {
     var h = {};
     Object.keys(remote).forEach(function (k) { var r = remote[k]; (h[r.hoja] = h[r.hoja] || []).push(r); });
@@ -1151,6 +1247,11 @@ window.PP_CONFIG = {
       var cs = h[n].sort(function (a, b) { return a.chunk - b.chunk; }), rows = [];
       cs.forEach(function (c) { for (var i = 0; i < c.filas.length; i++) rows.push(c.filas[i]); });
       out[n] = { rows: rows, nchunks: cs.length, vers: cs.reduce(function (o, c) { o[c.chunk] = c.ver; return o; }, {}) };
+    });
+    Object.keys(tdata).forEach(function (k) {
+      var t = tdata[k], def = porTabla(t.tabla); if (!def) return;
+      var nombre = def.part ? t.hoja : def.hoja;
+      out[nombre] = { rows: [def.cols.map(function (c) { return c[0]; })].concat(t.rows), nchunks: 0, vers: {}, tabla: true };
     });
     return out;
   }
@@ -1176,9 +1277,9 @@ window.PP_CONFIG = {
       return idbWrite(puts, dels);
     });
   }
-  function reset() { remote = {}; loaded = false; lastCheck = 0; try { indexedDB.deleteDatabase('pp-cache'); } catch (e) { } idb = null; }
+  function reset() { remote = {}; tdata = {}; loaded = false; lastCheck = 0; try { indexedDB.deleteDatabase('pp-cache'); } catch (e) { } idb = null; }
 
-  window.PPStore = { CH: CH, login: login, restore: restore, logout: logout, pull: pull, snapshot: snapshot, push: push, reset: reset, user: function () { return user; } };
+  window.PPStore = { mapa: mapa, norm: norm, pushTablas: pushTablas, CH: CH, login: login, restore: restore, logout: logout, pull: pull, snapshot: snapshot, push: push, reset: reset, user: function () { return user; } };
 })();
 
 </script>
@@ -1186,9 +1287,9 @@ window.PP_CONFIG = {
 /* Emula la parte de Google Apps Script que usa el servidor original (SpreadsheetApp, Utilities, ...),
    guardando las hojas en Supabase mediante PPStore. El código del servidor (server.js) se ejecuta tal cual. */
 (function (G) {
-  var CH = G.PPStore.CH, sheets = {}, tombs = {}, built = false, curUser = 'admin', props = {};
+  var CH = G.PPStore.CH, sheets = {}, tombs = {}, tombsOrig = {}, built = false, curUser = 'admin', props = {};
 
-  function Sheet(name, rows, nchunks) { this.name = name; this.rows = rows || []; this.nchunks = nchunks || 0; this.dirty = {}; this.isNew = false; }
+  function Sheet(name, rows, nchunks) { this.name = name; this.rows = rows || []; this.nchunks = nchunks || 0; this.dirty = {}; this.isNew = false; this.def = G.PPStore.mapa(name); this.orig = []; }
   var SP = Sheet.prototype;
   SP.getName = function () { return this.name; };
   SP.markRow = function (i) { this.dirty[Math.floor(i / CH)] = 1; };
@@ -1255,9 +1356,9 @@ window.PP_CONFIG = {
     getSheets: function () { return Object.keys(sheets).map(function (k) { return sheets[k]; }); },
     insertSheet: function (n) {
       if (sheets[n]) throw new Error('Ya existe la hoja ' + n);
-      var s = new Sheet(n, [], tombs[n] || 0); delete tombs[n]; s.isNew = true; s.dirty[0] = 1; sheets[n] = s; return s;
+      var s = new Sheet(n, [], tombs[n] || 0); delete tombs[n]; if (tombsOrig[n]) { s.orig = tombsOrig[n]; delete tombsOrig[n]; } s.isNew = true; s.dirty[0] = 1; sheets[n] = s; return s;
     },
-    deleteSheet: function (sh) { tombs[sh.name] = sh.nchunks; delete sheets[sh.name]; }
+    deleteSheet: function (sh) { tombs[sh.name] = sh.nchunks; if (sh.def) tombsOrig[sh.name] = sh.orig; delete sheets[sh.name]; }
   };
   G.SpreadsheetApp = { openById: function () { return SS; } };
 
@@ -1279,23 +1380,50 @@ window.PP_CONFIG = {
   function build() {
     var snap = G.PPStore.snapshot(), old = sheets;
     sheets = {};
-    Object.keys(snap).forEach(function (n) { sheets[n] = new Sheet(n, snap[n].rows, snap[n].nchunks); });
-    tombs = {}; built = true; old = null;
+    Object.keys(snap).forEach(function (n) {
+      var s = sheets[n] = new Sheet(n, snap[n].rows, snap[n].nchunks);
+      if (s.def && snap[n].tabla) for (var i = 1; i < s.rows.length; i++) s.orig[i] = JSON.stringify(G.PPStore.norm(s.def, s.rows[i]));
+    });
+    tombs = {}; tombsOrig = {}; built = true; old = null;
   }
 
   function flush() {
-    var up = [], del = [];
+    var up = [], del = [], tb = [];
     Object.keys(sheets).forEach(function (n) {
-      var s = sheets[n], total = Math.max(1, Math.ceil(s.rows.length / CH)), cs = Object.keys(s.dirty).map(Number).filter(function (c) { return c < total; });
+      var s = sheets[n];
+      if (s.def) {   // hoja que vive en una tabla real: solo se envían las filas que cambiaron
+        var total = s.rows.length, ch = [], lim = Math.max(total, s.orig.length);
+        for (var i = 1; i < total; i++) {
+          if (!s.isNew && !s.dirty[Math.floor(i / CH)]) continue;
+          var js = JSON.stringify(G.PPStore.norm(s.def, s.rows[i]));
+          if (js !== s.orig[i]) { ch.push({ nro: i, row: s.rows[i], js: js }); }
+        }
+        var desde = s.orig.length > total ? Math.max(total, 1) : null;
+        if (ch.length || desde != null || s.isNew) {
+          tb.push({ hoja: n, up: ch, desde: desde, rows: s.rows.slice(1).map(function (r) { return G.PPStore.norm(s.def, r); }), _s: s, _ch: ch, _total: total });
+        }
+        s.dirty = {}; s.isNew = false;
+        return;
+      }
+      var total = Math.max(1, Math.ceil(s.rows.length / CH)), cs = Object.keys(s.dirty).map(Number).filter(function (c) { return c < total; });
       if (s.isNew && cs.indexOf(0) < 0) cs.push(0);
       cs.forEach(function (c) { up.push({ hoja: n, chunk: c, filas: s.rows.slice(c * CH, (c + 1) * CH) }); });
       if (total < s.nchunks) del.push({ hoja: n, desde: total });
       s.nchunks = Math.max(total, s.nchunks > total ? total : total); s.dirty = {}; s.isNew = false;
     });
-    Object.keys(tombs).forEach(function (n) { del.push({ hoja: n, desde: 0 }); });
-    tombs = {};
-    if (!up.length && !del.length) return Promise.resolve();
-    return G.PPStore.push(up, del);
+    Object.keys(tombs).forEach(function (n) { if (G.PPStore.mapa(n)) tb.push({ hoja: n, borrarHoja: true }); else del.push({ hoja: n, desde: 0 }); });
+    tombs = {}; tombsOrig = {};
+    if (!up.length && !del.length && !tb.length) return Promise.resolve();
+    return (up.length || del.length ? G.PPStore.push(up, del) : Promise.resolve()).then(function () {
+      if (!tb.length) return;
+      return G.PPStore.pushTablas(tb).then(function () {
+        tb.forEach(function (c) {
+          if (!c._s) return;
+          var s = c._s; s.orig.length = Math.min(s.orig.length, c._total);
+          c._ch.forEach(function (x) { s.orig[x.nro] = x.js; });
+        });
+      });
+    });
   }
 
   var cola = Promise.resolve();
@@ -1306,6 +1434,7 @@ window.PP_CONFIG = {
         if (!built || changed) build();
         Object.keys(mapa).forEach(function (n) {
           var rows = mapa[n], old = sheets[n], s = new Sheet(n, rows, old ? old.nchunks : (tombs[n] || 0));
+          if (old && old.def) s.orig = old.orig; else if (tombsOrig[n]) s.orig = tombsOrig[n];
           s.isNew = true; for (var c = 0; c * CH < Math.max(rows.length, 1); c++) s.dirty[c] = 1;
           sheets[n] = s; delete tombs[n];
         });

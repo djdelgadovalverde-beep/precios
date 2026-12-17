@@ -1,9 +1,9 @@
 /* Emula la parte de Google Apps Script que usa el servidor original (SpreadsheetApp, Utilities, ...),
    guardando las hojas en Supabase mediante PPStore. El código del servidor (server.js) se ejecuta tal cual. */
 (function (G) {
-  var CH = G.PPStore.CH, sheets = {}, tombs = {}, built = false, curUser = 'admin', props = {};
+  var CH = G.PPStore.CH, sheets = {}, tombs = {}, tombsOrig = {}, built = false, curUser = 'admin', props = {};
 
-  function Sheet(name, rows, nchunks) { this.name = name; this.rows = rows || []; this.nchunks = nchunks || 0; this.dirty = {}; this.isNew = false; }
+  function Sheet(name, rows, nchunks) { this.name = name; this.rows = rows || []; this.nchunks = nchunks || 0; this.dirty = {}; this.isNew = false; this.def = G.PPStore.mapa(name); this.orig = []; }
   var SP = Sheet.prototype;
   SP.getName = function () { return this.name; };
   SP.markRow = function (i) { this.dirty[Math.floor(i / CH)] = 1; };
@@ -70,9 +70,9 @@
     getSheets: function () { return Object.keys(sheets).map(function (k) { return sheets[k]; }); },
     insertSheet: function (n) {
       if (sheets[n]) throw new Error('Ya existe la hoja ' + n);
-      var s = new Sheet(n, [], tombs[n] || 0); delete tombs[n]; s.isNew = true; s.dirty[0] = 1; sheets[n] = s; return s;
+      var s = new Sheet(n, [], tombs[n] || 0); delete tombs[n]; if (tombsOrig[n]) { s.orig = tombsOrig[n]; delete tombsOrig[n]; } s.isNew = true; s.dirty[0] = 1; sheets[n] = s; return s;
     },
-    deleteSheet: function (sh) { tombs[sh.name] = sh.nchunks; delete sheets[sh.name]; }
+    deleteSheet: function (sh) { tombs[sh.name] = sh.nchunks; if (sh.def) tombsOrig[sh.name] = sh.orig; delete sheets[sh.name]; }
   };
   G.SpreadsheetApp = { openById: function () { return SS; } };
 
@@ -94,23 +94,50 @@
   function build() {
     var snap = G.PPStore.snapshot(), old = sheets;
     sheets = {};
-    Object.keys(snap).forEach(function (n) { sheets[n] = new Sheet(n, snap[n].rows, snap[n].nchunks); });
-    tombs = {}; built = true; old = null;
+    Object.keys(snap).forEach(function (n) {
+      var s = sheets[n] = new Sheet(n, snap[n].rows, snap[n].nchunks);
+      if (s.def && snap[n].tabla) for (var i = 1; i < s.rows.length; i++) s.orig[i] = JSON.stringify(G.PPStore.norm(s.def, s.rows[i]));
+    });
+    tombs = {}; tombsOrig = {}; built = true; old = null;
   }
 
   function flush() {
-    var up = [], del = [];
+    var up = [], del = [], tb = [];
     Object.keys(sheets).forEach(function (n) {
-      var s = sheets[n], total = Math.max(1, Math.ceil(s.rows.length / CH)), cs = Object.keys(s.dirty).map(Number).filter(function (c) { return c < total; });
+      var s = sheets[n];
+      if (s.def) {   // hoja que vive en una tabla real: solo se envían las filas que cambiaron
+        var total = s.rows.length, ch = [], lim = Math.max(total, s.orig.length);
+        for (var i = 1; i < total; i++) {
+          if (!s.isNew && !s.dirty[Math.floor(i / CH)]) continue;
+          var js = JSON.stringify(G.PPStore.norm(s.def, s.rows[i]));
+          if (js !== s.orig[i]) { ch.push({ nro: i, row: s.rows[i], js: js }); }
+        }
+        var desde = s.orig.length > total ? Math.max(total, 1) : null;
+        if (ch.length || desde != null || s.isNew) {
+          tb.push({ hoja: n, up: ch, desde: desde, rows: s.rows.slice(1).map(function (r) { return G.PPStore.norm(s.def, r); }), _s: s, _ch: ch, _total: total });
+        }
+        s.dirty = {}; s.isNew = false;
+        return;
+      }
+      var total = Math.max(1, Math.ceil(s.rows.length / CH)), cs = Object.keys(s.dirty).map(Number).filter(function (c) { return c < total; });
       if (s.isNew && cs.indexOf(0) < 0) cs.push(0);
       cs.forEach(function (c) { up.push({ hoja: n, chunk: c, filas: s.rows.slice(c * CH, (c + 1) * CH) }); });
       if (total < s.nchunks) del.push({ hoja: n, desde: total });
       s.nchunks = Math.max(total, s.nchunks > total ? total : total); s.dirty = {}; s.isNew = false;
     });
-    Object.keys(tombs).forEach(function (n) { del.push({ hoja: n, desde: 0 }); });
-    tombs = {};
-    if (!up.length && !del.length) return Promise.resolve();
-    return G.PPStore.push(up, del);
+    Object.keys(tombs).forEach(function (n) { if (G.PPStore.mapa(n)) tb.push({ hoja: n, borrarHoja: true }); else del.push({ hoja: n, desde: 0 }); });
+    tombs = {}; tombsOrig = {};
+    if (!up.length && !del.length && !tb.length) return Promise.resolve();
+    return (up.length || del.length ? G.PPStore.push(up, del) : Promise.resolve()).then(function () {
+      if (!tb.length) return;
+      return G.PPStore.pushTablas(tb).then(function () {
+        tb.forEach(function (c) {
+          if (!c._s) return;
+          var s = c._s; s.orig.length = Math.min(s.orig.length, c._total);
+          c._ch.forEach(function (x) { s.orig[x.nro] = x.js; });
+        });
+      });
+    });
   }
 
   var cola = Promise.resolve();
@@ -121,6 +148,7 @@
         if (!built || changed) build();
         Object.keys(mapa).forEach(function (n) {
           var rows = mapa[n], old = sheets[n], s = new Sheet(n, rows, old ? old.nchunks : (tombs[n] || 0));
+          if (old && old.def) s.orig = old.orig; else if (tombsOrig[n]) s.orig = tombsOrig[n];
           s.isNew = true; for (var c = 0; c * CH < Math.max(rows.length, 1); c++) s.dirty[c] = 1;
           sheets[n] = s; delete tombs[n];
         });
