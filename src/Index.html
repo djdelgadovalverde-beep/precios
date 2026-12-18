@@ -4140,7 +4140,7 @@ var COND_EL = {
     { id: 'txtDn', n: 'Ícono en el texto del resumen: bajó', ej: '', sim: '⬇️' }
   ]
 };
-var COND_CAMPOS = [['precio', 'el precio ($)'], ['difplan', 'la diferencia vs plan promocional ($)'], ['difayer', 'la diferencia vs relevo anterior ($)'], ['difcomp', 'la diferencia vs competencia (%)'], ['difcompUsd', 'la diferencia vs competencia ($)'], ['promedio', 'el precio promedio del SKU ($)'], ['difprom', 'la diferencia vs el precio promedio del SKU ($)'], ['difpromPct', 'la diferencia vs el precio promedio del SKU (%)']];
+var COND_CAMPOS = [['precio', 'el precio ($)'], ['difplan', 'la diferencia (absoluta) vs plan promocional ($)'], ['difayer', 'la diferencia (absoluta) vs relevo anterior ($)'], ['difcomp', 'la diferencia (absoluta) vs competencia (%)'], ['difcompUsd', 'la diferencia (absoluta) vs competencia ($)'], ['promedio', 'el precio promedio del SKU ($)'], ['difprom', 'la diferencia (absoluta) vs el precio promedio del SKU ($)'], ['difpromPct', 'la diferencia (absoluta) vs el precio promedio del SKU (%)']];
 var COND_OPS = [['>', 'es mayor que'], ['>=', 'es mayor o igual a'], ['<', 'es menor que'], ['<=', 'es menor o igual a'], ['=', 'es igual a'], ['!=', 'es distinto de'], ['entre', 'está entre']];
 S.cond = { web: { el: {}, reglas: [] }, xls: { el: {}, reglas: [] } };
 var COND_UI = { w: 'web' };
@@ -4204,14 +4204,15 @@ try { condCargar(JSON.parse(localStorage.getItem(COND_KEY) || 'null')); } catch 
 /* ---- reglas ---- */
 function condValorCampo(campo, x) {
   var r2 = function (n) { return Math.round(n * 100) / 100; };
+  /* las diferencias se comparan en valor absoluto: sube o baja, importa cuánto se movió */
   if (campo === 'precio') return r2(x.v);
-  if (campo === 'difplan') return x.plan == null ? null : r2(x.v - x.plan);
-  if (campo === 'difayer') return x.pv == null ? null : r2(x.v - x.pv);
-  if (campo === 'difcomp') return x.ref ? Math.round((x.v / x.ref - 1) * 1000) / 10 : null;
-  if (campo === 'difcompUsd') return x.ref ? r2(x.v - x.ref) : null;
+  if (campo === 'difplan') return x.plan == null ? null : Math.abs(r2(x.v - x.plan));
+  if (campo === 'difayer') return x.pv == null ? null : Math.abs(r2(x.v - x.pv));
+  if (campo === 'difcomp') return x.ref ? Math.abs(Math.round((x.v / x.ref - 1) * 1000) / 10) : null;
+  if (campo === 'difcompUsd') return x.ref ? Math.abs(r2(x.v - x.ref)) : null;
   if (campo === 'promedio') return x.avg == null ? null : r2(x.avg);
-  if (campo === 'difprom') return x.avg == null ? null : r2(x.v - x.avg);
-  if (campo === 'difpromPct') return x.avg ? Math.round((x.v / x.avg - 1) * 1000) / 10 : null;
+  if (campo === 'difprom') return x.avg == null ? null : Math.abs(r2(x.v - x.avg));
+  if (campo === 'difpromPct') return x.avg ? Math.abs(Math.round((x.v / x.avg - 1) * 1000) / 10) : null;
   return null;
 }
 /** Precio promedio de un SKU entre las subcadenas que tienen precio. */
